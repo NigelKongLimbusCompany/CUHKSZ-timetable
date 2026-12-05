@@ -1,0 +1,57 @@
+import type { Meeting } from "./types";
+
+export const DAY_LABELS: readonly string[] = ["周一", "周二", "周三", "周四", "周五", "周六"];
+export const DAYS: readonly number[] = [1, 2, 3, 4, 5, 6];
+
+/** Visible calendar range: 8:30 to 21:30. */
+export const DAY_START = 8 * 60 + 30;
+export const DAY_END = 21 * 60 + 30;
+
+export function dayLabel(day: number): string {
+  return DAY_LABELS[day - 1] ?? "周?";
+}
+
+export function formatTime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h}:${String(m).padStart(2, "0")}`;
+}
+
+export function toInputTime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function fromInputTime(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h > 23 || m > 59) return null;
+  return h * 60 + m;
+}
+
+export function formatRange(start: number, end: number): string {
+  return `${formatTime(start)}–${formatTime(end)}`;
+}
+
+export function summarizeMeetings(meetings: Meeting[]): string {
+  if (meetings.length === 0) return "未设置时间";
+  const groups = new Map<string, number[]>();
+  for (const m of meetings) {
+    const key = formatRange(m.start, m.end);
+    const days = groups.get(key) ?? [];
+    days.push(m.day);
+    groups.set(key, days);
+  }
+  return Array.from(groups.entries())
+    .map(
+      ([range, days]) =>
+        `${days
+          .sort((a, b) => a - b)
+          .map(dayLabel)
+          .join("/")} ${range}`,
+    )
+    .join("，");
+}

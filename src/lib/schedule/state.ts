@@ -1,0 +1,144 @@
+import { PRESETS, presetAt } from "./palette";
+import {
+  CUSTOM_SECTION_ID,
+  SECTION_TYPES,
+  type Block,
+  type Course,
+  type Meeting,
+  type PlanState,
+  type SectionType,
+  type Selection,
+} from "./types";
+
+export const EMPTY_STATE: PlanState = { selections: [], overrides: {} };
+
+export function defaultPicks(course: Course): Partial<Record<SectionType, string>> {
+  const picks: Partial<Record<SectionType, string>> = {};
+  for (const type of SECTION_TYPES) {
+    const first = course.sections.find((s) => s.type === type);
+    if (first) picks[type] = first.id;
+  }
+  return picks;
+}
+
+function nextPreset(selections: Selection[]) {
+  const used = new Set(selections.map((s) => s.bg.toLowerCase()));
+  return PRESETS.find((p) => !used.has(p.bg)) ?? presetAt(selections.length);
+}
+
+export function addCourse(state: PlanState, course: Course): PlanState {
+  if (state.selections.some((s) => s.code === course.code)) return state;
+  const preset = nextPreset(state.selections);
+  return {
+    ...state,
+    selections: [
+      ...state.selections,
+      { code: course.code, picks: defaultPicks(course), bg: preset.bg, fg: preset.fg },
+    ],
+  };
+}
+
+export function removeCourse(state: PlanState, code: string): PlanState {
+  return {
+    selections: state.selections.filter((s) => s.code !== code),
+    overrides: Object.fromEntries(Object.entries(state.overrides).filter(([key]) => key !== code)),
+  };
+}
+
+function mapSelection(
+  state: PlanState,
+  code: string,
+  fn: (selection: Selection) => Selection,
+): PlanState {
+  return { ...state, selections: state.selections.map((s) => (s.code === code ? fn(s) : s)) };
+}
+
+export function setPick(
+  state: PlanState,
+  code: string,
+  type: SectionType,
+  sectionId: string,
+): PlanState {
+  return mapSelection(state, code, (s) => ({ ...s, picks: { ...s.picks, [type]: sectionId } }));
+}
+
+export function setColors(
+  state: PlanState,
+  code: string,
+  colors: Partial<Pick<Selection, "bg" | "fg">>,
+): PlanState {
+  return mapSelection(state, code, (s) => ({ ...s, ...colors }));
+}
+
+export function setMeetings(
+  state: PlanState,
+  code: string,
+  sectionId: string,
+  meetings: Meeting[],
+): PlanState {
+  return {
+    ...state,
+    overrides: {
+      ...state.overrides,
+      [code]: { ...(state.overrides[code] ?? {}), [sectionId]: meetings },
+    },
+  };
+}
+
+export function resetMeetings(state: PlanState, code: string, sectionId: string): PlanState {
+  const rest = Object.fromEntries(
+    Object.entries(state.overrides[code] ?? {}).filter(([key]) => key !== sectionId),
+  );
+  const others = Object.entries(state.overrides).filter(([key]) => key !== code);
+  return {
+    ...state,
+    overrides: Object.fromEntries(
+      Object.keys(rest).length > 0 ? [...others, [code, rest] as const] : others,
+    ),
+  };
+}
+
+export function isOverridden(state: PlanState, code: string, sectionId: string): boolean {
+  return state.overrides[code]?.[sectionId] !== undefined;
+}
+
+/** Meetings in effect for a section: the user's edit when there is one, else the built-in ones. */
+export function getMeetings(state: PlanState, course: Course, sectionId: string): Meeting[] {
+  const override = state.overrides[course.code]?.[sectionId];
+  if (override) return override;
+  return course.sections.find((s) => s.id === sectionId)?.meetings ?? [];
+}
+
+/** Every time block the current plan puts on the calendar. */
+export function resolveBlocks(state: PlanState, courses: readonly Course[]): Block[] {
+  const blocks: Block[] = [];
+  for (const selection of state.selections) {
+    const course = courses.find((c) => c.code === selection.code);
+    if (!course) continue;
+    const push = (sectionId: string, label: string, instructor: string, meetings: Meeting[]) => {
+      meetings.forEach((meeting, index) => {
+        blocks.push({
+          key: `${course.code}:${sectionId}:${index}`,
+          code: course.code,
+          sectionId,
+          label,
+          day: meeting.day,
+          start: meeting.start,
+          end: meeting.end,
+          location: meeting.location,
+          instructor,
+          bg: selection.bg,
+          fg: selection.fg,
+        });
+      });
+    };
+    for (const type of SECTION_TYPES) {
+      const ofType = course.sections.filter((s) => s.type === type);
+      const section = ofType.find((s) => s.id === selection.picks[type]) ?? ofType[0];
+      if (!section) continue;
+      push(section.id, section.label, section.instructor, getMeetings(state, course, section.id));
+    }
+    push(CUSTOM_SECTION_ID, "自定义", "", state.overrides[course.code]?.[CUSTOM_SECTION_ID] ?? []);
+  }
+  return blocks;
+}
