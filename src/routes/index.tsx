@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { CalendarDays, ListChecks } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { ConflictBanner } from "@/components/schedule/ConflictBanner";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/schedule/state";
 import type { PlanState } from "@/lib/schedule/types";
 import { decodeState, encodeState, type PlanSearch } from "@/lib/schedule/url-state";
+import { cn } from "@/lib/utils";
 
 const CREDIT = "2026 AI Vibe Coding 大赛";
 const TITLE = "选课试排器｜课表试排与冲突检测";
@@ -57,6 +59,7 @@ function Index() {
   const [ready, setReady] = useState(false);
   const [selectedTerm, setSelectedTerm] = useState<"ALL" | "FALL" | "SPRING">("ALL");
   const [selectedLevel, setSelectedLevel] = useState<"ALL" | "UG" | "PG">("ALL");
+  const [mobileTab, setMobileTab] = useState<"panel" | "calendar">("panel");
   useEffect(() => setReady(true), []);
 
   const visibleCourses = useMemo(() => {
@@ -119,20 +122,22 @@ function Index() {
   return (
     <div className="flex min-h-screen flex-col bg-background" data-ready={ready}>
       <header className="border-b border-border bg-card/70">
-        <div className="mx-auto grid w-full max-w-[1500px] gap-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="mx-auto grid w-full max-w-[1500px] gap-3 px-3.5 py-3.5 sm:px-4 sm:py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="font-display text-2xl font-semibold tracking-tight">选课试排器</h1>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
+                选课试排器
+              </h1>
               <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                 {CREDIT}
               </span>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
               试排课表、检测冲突、用链接分享。课程班别时间为模拟数据。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="mr-1 text-sm tabular-nums text-muted-foreground" data-testid="summary">
+            <p className="mr-1 text-xs tabular-nums text-muted-foreground sm:text-sm" data-testid="summary">
               已选 <span className="font-semibold text-foreground">{state.selections.length}</span>{" "}
               门 · <span className="font-semibold text-foreground">{credits}</span> 学分
             </p>
@@ -147,39 +152,85 @@ function Index() {
             </Button>
           </div>
         </div>
+
+        {/* 移动端视图切换栏（lg 及以上隐藏，保持双栏并排） */}
+        <div className="border-t border-border/70 bg-muted/30 px-3.5 py-2 lg:hidden">
+          <div
+            role="tablist"
+            aria-label="移动端视图切换"
+            className="mx-auto grid max-w-md grid-cols-2 gap-1.5 rounded-lg bg-muted p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === "panel"}
+              onClick={() => setMobileTab("panel")}
+              className={cn(
+                "flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors",
+                mobileTab === "panel"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <ListChecks className="size-3.5" />
+              选课与已选 ({state.selections.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === "calendar"}
+              onClick={() => setMobileTab("calendar")}
+              className={cn(
+                "flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors",
+                mobileTab === "calendar"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <CalendarDays className="size-3.5" />
+              周课表 ({blocks.length})
+            </button>
+          </div>
+        </div>
       </header>
 
       <ConflictBanner conflicts={conflicts} exclusions={exclusions} />
-      
-      <main className="mx-auto grid w-full max-w-[1500px] flex-1 items-start gap-5 px-4 py-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <ControlPanel
-          courses={visibleCourses}
-          selectedTerm={selectedTerm}
-          onSelectTerm={setSelectedTerm}
-          selectedLevel={selectedLevel}
-          onSelectLevel={setSelectedLevel}
-          state={state}
-          conflictCodes={conflictCodes}
-          exclusionCodes={exclusionCodes}
-          onAdd={(code) => setState((prev) => addByCode(prev, code))}
-          onRemove={(code) => setState((prev) => removeCourse(prev, code))}
-          onPick={(code, type, sectionId) =>
-            setState((prev) => setPick(prev, code, type, sectionId))
-          }
-          onColors={(code, colors) => setState((prev) => setColors(prev, code, colors))}
-          onMeetings={(code, sectionId, meetings) =>
-            setState((prev) => setMeetings(prev, code, sectionId, meetings))
-          }
-          onResetMeetings={(code, sectionId) =>
-            setState((prev) => resetMeetings(prev, code, sectionId))
-          }
-          onLoadExample={() => setState(EXAMPLE_CODES.reduce(addByCode, EMPTY_STATE))}
-        />
-        <WeekCalendar blocks={blocks} slots={slots} conflictKeys={conflictKeys} />
+
+      <main className="mx-auto grid w-full max-w-[1500px] flex-1 items-start gap-4 px-3.5 py-3.5 sm:gap-5 sm:px-4 sm:py-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className={cn(mobileTab !== "panel" && "hidden lg:block")}>
+          <ControlPanel
+            courses={visibleCourses}
+            selectedTerm={selectedTerm}
+            onSelectTerm={setSelectedTerm}
+            selectedLevel={selectedLevel}
+            onSelectLevel={setSelectedLevel}
+            state={state}
+            conflictCodes={conflictCodes}
+            exclusionCodes={exclusionCodes}
+            onAdd={(code) => setState((prev) => addByCode(prev, code))}
+            onRemove={(code) => setState((prev) => removeCourse(prev, code))}
+            onPick={(code, type, sectionId) =>
+              setState((prev) => setPick(prev, code, type, sectionId))
+            }
+            onColors={(code, colors) => setState((prev) => setColors(prev, code, colors))}
+            onMeetings={(code, sectionId, meetings) =>
+              setState((prev) => setMeetings(prev, code, sectionId, meetings))
+            }
+            onResetMeetings={(code, sectionId) =>
+              setState((prev) => resetMeetings(prev, code, sectionId))
+            }
+            onLoadExample={() => setState(EXAMPLE_CODES.reduce(addByCode, EMPTY_STATE))}
+            onOpenMobileCalendar={() => setMobileTab("calendar")}
+          />
+        </div>
+
+        <div className={cn("min-w-0", mobileTab !== "calendar" && "hidden lg:block")}>
+          <WeekCalendar blocks={blocks} slots={slots} conflictKeys={conflictKeys} />
+        </div>
       </main>
 
       <footer className="border-t border-border bg-card/70">
-        <div className="mx-auto w-full max-w-[1500px] px-4 py-4 text-sm">
+        <div className="mx-auto w-full max-w-[1500px] px-3.5 py-4 text-sm sm:px-4">
           <p className="font-display font-semibold">{CREDIT}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             课程代码与名称仅作参考，班别时间、教室与教师均为模拟数据，请以学校教务系统为准。本页未使用任何学校官方标识。

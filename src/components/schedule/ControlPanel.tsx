@@ -1,4 +1,4 @@
-import { Plus, Search, Sparkles } from "lucide-react";
+import { CalendarDays, Plus, Search, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ function Chips({
             aria-pressed={value === option}
             onClick={() => onChange(option)}
             className={cn(
-              "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+              "cursor-pointer rounded-full border px-2.5 py-1 text-xs transition-colors",
               value === option
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-background hover:bg-accent",
@@ -63,6 +63,7 @@ export interface ControlPanelProps {
   onMeetings: (code: string, sectionId: string, meetings: Meeting[]) => void;
   onResetMeetings: (code: string, sectionId: string) => void;
   onLoadExample: () => void;
+  onOpenMobileCalendar?: () => void;
 }
 
 export function ControlPanel({
@@ -81,6 +82,7 @@ export function ControlPanel({
   onMeetings,
   onResetMeetings,
   onLoadExample,
+  onOpenMobileCalendar,
 }: ControlPanelProps) {
   const [query, setQuery] = useState("");
   const [school, setSchool] = useState(ALL);
@@ -100,7 +102,7 @@ export function ControlPanel({
   return (
     <aside
       aria-label="选课控制面板"
-      className="grid content-start gap-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1"
+      className="grid content-start gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:gap-5 lg:overflow-y-auto lg:pr-1"
     >
       <section className="grid gap-3 rounded-xl border border-border bg-card p-3 shadow-sm">
         <div className="relative">
@@ -132,8 +134,8 @@ export function ControlPanel({
                 onClick={() => onSelectTerm(item.value)}
                 className={
                   active
-                    ? "rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                    : "rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
+                    ? "cursor-pointer rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+                    : "cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
                 }
               >
                 {item.label}
@@ -159,8 +161,8 @@ export function ControlPanel({
                 onClick={() => onSelectLevel(item.value)}
                 className={
                   active
-                    ? "rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                    : "rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
+                    ? "cursor-pointer rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+                    : "cursor-pointer rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
                 }
               >
                 {item.label}
@@ -171,12 +173,24 @@ export function ControlPanel({
       </section>
 
       <section aria-labelledby="selected-heading" className="grid gap-2">
-        <h2 id="selected-heading" className="font-display text-base font-semibold">
-          已选课程
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {state.selections.length} 门
-          </span>
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="selected-heading" className="font-display text-base font-semibold">
+            已选课程
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {state.selections.length} 门
+            </span>
+          </h2>
+          {onOpenMobileCalendar && state.selections.length > 0 && (
+            <button
+              type="button"
+              onClick={onOpenMobileCalendar}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline lg:hidden"
+            >
+              <CalendarDays className="size-3.5" />
+              查看课表
+            </button>
+          )}
+        </div>
         {state.selections.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-card/60 p-4 text-sm text-muted-foreground">
             <p>还没有选课。从下方列表加入课程，或先看一份示例。</p>
@@ -230,7 +244,7 @@ export function ControlPanel({
                 <li
                   key={course.code}
                   data-testid={`available-${course.code}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-card p-3"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg border border-border bg-card p-3"
                 >
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-x-2">
