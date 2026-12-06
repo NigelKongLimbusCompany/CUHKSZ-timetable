@@ -1,3 +1,8 @@
+import {
+  GENERATED_MAJOR_PLANS,
+  GENERATED_MINOR_PLANS,
+} from './degreeRequirements.generated';
+
 export type ModuleCategory =
   | 'school-package'
   | 'major-core'
@@ -32,7 +37,7 @@ export interface ProgramPlan {
   courses: CourseRequirementItem[];
 }
 
-export const MAJOR_PLANS: ProgramPlan[] = [
+const MANUAL_MAJOR_PLANS: ProgramPlan[] = [
   {
     id: 'cse-2026',
     name: 'Computer Science and Engineering 計算機科學與技術 (2026-27+)',
@@ -220,7 +225,7 @@ export const MAJOR_PLANS: ProgramPlan[] = [
   },
 ];
 
-export const MINOR_PLANS: ProgramPlan[] = [
+const MANUAL_MINOR_PLANS: ProgramPlan[] = [
   {
     id: 'none',
     name: '無副修 No Minor',
@@ -281,6 +286,32 @@ export const MINOR_PLANS: ProgramPlan[] = [
       { code: 'URM4160', nameEn: 'Special Topics in Urban Studies and Management', nameZh: '城市研究與管理專題', credits: 3, category: 'minor-elective', note: '4000 程度' },
     ],
   },
+];
+
+const MANUAL_MAJOR_IDS = new Set(MANUAL_MAJOR_PLANS.map((p) => p.id));
+const MANUAL_MINOR_IDS = new Set(MANUAL_MINOR_PLANS.map((p) => p.id));
+
+const EXTRA_MAJOR_PLANS: ProgramPlan[] = GENERATED_MAJOR_PLANS.filter((plan) => {
+  if (MANUAL_MAJOR_IDS.has(plan.id)) return false;
+  const key = plan.name.toLowerCase();
+  if (key.includes('study scheme - cse ') || key.includes('study scheme - econ ')) {
+    return false;
+  }
+  return true;
+});
+
+const EXTRA_MINOR_PLANS: ProgramPlan[] = GENERATED_MINOR_PLANS.filter(
+  (plan) => !MANUAL_MINOR_IDS.has(plan.id)
+);
+
+export const MAJOR_PLANS: ProgramPlan[] = [
+  ...MANUAL_MAJOR_PLANS,
+  ...EXTRA_MAJOR_PLANS,
+];
+
+export const MINOR_PLANS: ProgramPlan[] = [
+  ...MANUAL_MINOR_PLANS,
+  ...EXTRA_MINOR_PLANS,
 ];
 
 export const DEMO_PROGRESS_PRESET = {
