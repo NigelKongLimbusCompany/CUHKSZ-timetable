@@ -153,9 +153,9 @@ function Index() {
     [blocks],
   );
   const termLabel = state.term === "FALL" ? "秋季" : "春季";
-  // 移动端只挂载当前标签页，桌面端两个都渲染。
-  const showPanel = !isMobile || mobileTab === "panel";
-  const showCalendar = !isMobile || mobileTab === "calendar";
+  // 移动端两个面板都保持挂载，只隐藏不激活的那个：切回来时搜索词、筛选和抽屉都还在。
+  const panelHidden = isMobile && mobileTab !== "panel";
+  const calendarHidden = isMobile && mobileTab !== "calendar";
   const conflicts = useMemo(() => findConflicts(blocks), [blocks]);
   const slots = useMemo(() => layoutBlocks(blocks), [blocks]);
   const exclusions = useMemo(
@@ -510,54 +510,66 @@ function Index() {
       <main className="mx-auto w-full max-w-[1500px] flex-1 px-3.5 py-3.5 sm:px-4 sm:py-4">
         {mainView === "schedule" && (
           <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
-            {showPanel && (
-              <div>
-                <ControlPanel
-                  focusedCode={focusCode?.code}
-                  courses={visibleCourses}
-                  allCourses={COURSES}
-                  selectedTerm={state.term}
-                  onSelectTerm={changeTerm}
-                  selectedLevel={selectedLevel}
-                  onSelectLevel={setSelectedLevel}
-                  state={state}
-                  occupiedMeetings={occupiedMeetings}
-                  conflictCodes={conflictCodes}
-                  exclusionCodes={exclusionCodes}
-                  onAdd={handleAdd}
-                  onRemove={removeByCode}
-                  onPick={(code, type, sectionId) =>
-                    setState((prev) => setPick(prev, code, type, sectionId))
-                  }
-                  onColors={(code, colors) => setState((prev) => setColors(prev, code, colors))}
-                  onMeetings={(code, sectionId, meetings) =>
-                    setState((prev) => setMeetings(prev, code, sectionId, meetings))
-                  }
-                  onResetMeetings={(code, sectionId) =>
-                    setState((prev) => resetMeetings(prev, code, sectionId))
-                  }
-                  onLoadExample={() =>
-                    setState(
-                      EXAMPLE_CODES_BY_TERM[state.term].reduce(addByCode, emptyPlan(state.term)),
-                    )
-                  }
-                  onOpenMobileCalendar={() => setMobileTab("calendar")}
-                />
-              </div>
-            )}
+            <div className={cn(panelHidden && "hidden")}>
+              <ControlPanel
+                focusedCode={focusCode?.code}
+                courses={visibleCourses}
+                allCourses={COURSES}
+                selectedTerm={state.term}
+                onSelectTerm={changeTerm}
+                selectedLevel={selectedLevel}
+                onSelectLevel={setSelectedLevel}
+                state={state}
+                occupiedMeetings={occupiedMeetings}
+                conflictCodes={conflictCodes}
+                exclusionCodes={exclusionCodes}
+                onAdd={handleAdd}
+                onRemove={removeByCode}
+                onPick={(code, type, sectionId) =>
+                  setState((prev) => setPick(prev, code, type, sectionId))
+                }
+                onColors={(code, colors) => setState((prev) => setColors(prev, code, colors))}
+                onMeetings={(code, sectionId, meetings) =>
+                  setState((prev) => setMeetings(prev, code, sectionId, meetings))
+                }
+                onResetMeetings={(code, sectionId) =>
+                  setState((prev) => resetMeetings(prev, code, sectionId))
+                }
+                onLoadExample={() => {
+                  const previous = state;
+                  const next = EXAMPLE_CODES_BY_TERM[state.term].reduce(
+                    addByCode,
+                    emptyPlan(state.term),
+                  );
+                  // 示例只换课程，不推翻用户挑好的配色。
+                  const selections = next.selections.map((selection) => {
+                    const old = previous.selections.find((item) => item.code === selection.code);
+                    return old ? { ...selection, bg: old.bg, fg: old.fg } : selection;
+                  });
+                  setState({ ...next, selections });
+                  toast("已载入示例课表", {
+                    description: `${selections.length} 门课程，含一处时间冲突`,
+                    duration: 5000,
+                    action: {
+                      label: "撤销",
+                      onClick: () => setState(previous),
+                    },
+                  });
+                }}
+                onOpenMobileCalendar={() => setMobileTab("calendar")}
+              />
+            </div>
 
-            {showCalendar && (
-              <div className="min-w-0">
-                <WeekCalendar
-                  blocks={blocks}
-                  slots={slots}
-                  conflictKeys={conflictKeys}
-                  termLabel={termLabel}
-                  hasSelections={state.selections.length > 0}
-                  onSelectBlock={focusCourse}
-                />
-              </div>
-            )}
+            <div className={cn("min-w-0", calendarHidden && "hidden")}>
+              <WeekCalendar
+                blocks={blocks}
+                slots={slots}
+                conflictKeys={conflictKeys}
+                termLabel={termLabel}
+                hasSelections={state.selections.length > 0}
+                onSelectBlock={focusCourse}
+              />
+            </div>
           </div>
         )}
 
