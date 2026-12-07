@@ -1,0 +1,24 @@
+name: Auto Deploy to Hong Kong Server
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH into Server and Pull Latest Code
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: root
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: 22
+          script: |
+            cd /home/myweb
+            git fetch --all
+            git reset --hard origin/main
+            docker exec timetable npm install
+            docker restart timetable
