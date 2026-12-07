@@ -143,7 +143,7 @@ function Index() {
                 {CREDIT}
               </span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground sm:text-sm">
               {DESCRIPTION}
             </p>
           </div>
