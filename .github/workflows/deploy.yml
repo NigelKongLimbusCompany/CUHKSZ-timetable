@@ -22,3 +22,32 @@ jobs:
             git reset --hard origin/main
             docker exec timetable npm install
             docker restart timetable
+
+      - name: Collect runtime diagnostics
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: root
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: 22
+          script: |
+            cd /home/myweb
+            {
+              echo "# deploy diagnostics"
+              echo "commit: $(git rev-parse --short HEAD)"
+              echo "config-cmd: $(docker inspect timetable --format '{{json .Config.Cmd}}')"
+              echo "config-entrypoint: $(docker inspect timetable --format '{{json .Config.Entrypoint}}')"
+              echo "config-image: $(docker inspect timetable --format '{{.Config.Image}}')"
+              echo "config-workdir: $(docker inspect timetable --format '{{.Config.WorkingDir}}')"
+              echo "config-env: $(docker inspect timetable --format '{{json .Config.Env}}')"
+              echo "port-bindings: $(docker inspect timetable --format '{{json .HostConfig.PortBindings}}')"
+              echo "mounts: $(docker inspect timetable --format '{{json .Mounts}}')"
+              echo "restart-policy: $(docker inspect timetable --format '{{.HostConfig.RestartPolicy.Name}}')"
+              echo "pid1: $(docker exec timetable cat /proc/1/cmdline 2>&1 | tr '\0' ' ')"
+              echo "node: $(docker exec timetable node -v 2>&1)"
+              echo "npm: $(docker exec timetable npm -v 2>&1)"
+              echo "output-dir: $(ls -1 .output 2>&1 | tr '\n' ' ')"
+              echo "cpu: $(nproc)  mem: $(free -m | awk '/Mem:/{print $2"MB total"}')"
+              echo "images: $(docker images --format '{{.Repository}}:{{.Tag}}' 2>&1 | head -5 | tr '\n' ' ')"
+            } > public/_diag.txt 2>&1
+            cat public/_diag.txt
