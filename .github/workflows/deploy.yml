@@ -48,7 +48,7 @@ jobs:
               echo "npm: $(docker exec timetable npm -v 2>&1)"
               echo "--- run.sh ---"
               cat /opt/1panel/runtime/node/timetable/run.sh 2>&1
-              echo "--- env keys ---"
+              grep -E '^(EXEC_SCRIPT|CUSTOM_SCRIPT|RUN_INSTALL|PACKAGE_MANAGER|CODE_DIR|CONTAINER_PORT_0|HOST_PORT_0|CONTAINER_NAME)=' /opt/1panel/runtime/node/timetable/.env 2>&1              echo "--- env keys ---"
               cut -d= -f1 /opt/1panel/runtime/node/timetable/.env 2>&1
               echo "--- host ---"
               df -h / | tail -1
