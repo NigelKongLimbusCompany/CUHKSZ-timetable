@@ -1,3 +1,13 @@
+**2026 AI Vibe Coding 大赛**
+主办单位 | 香港中文大学（深圳）人文社科学院跨文化交流学科部
+
+**2026 AI Vibe Coding Competition**
+Presented by the Division of Intercultural Communication
+School of Humanities and Social Science
+The Chinese University of Hong Kong, Shenzhen
+
+---
+
 # CUHKSZ Timetable — Course Planner & Academic Progress Tracker
 
 **An integrated course planning and academic progress tracking tool for CUHK-Shenzhen students.**
@@ -74,7 +84,7 @@ CUHKSZ Timetable 是一款面向香港中文大学（深圳）在校学生的选
 
 - 支持选择不同课程班别（Section）。
 
-- 支持调整课程时间安排。
+- 支持切换班别（Section）来调整上课时间。
 
 - 支持自定义课程颜色，方便区分不同课程。
 
@@ -124,6 +134,12 @@ CUHKSZ Timetable 是一款面向香港中文大学（深圳）在校学生的选
 
 支持在桌面端和手机等移动设备上访问，使学生能够在不同屏幕尺寸下查看课程安排和学业进度，提升整体使用体验。
 
+### 3.7 日历导出（Calendar Export）
+
+课表可以导出为 `.ics` 文件，导入 Apple 日历、Google 日历、Outlook 等客户端后按周重复显示。
+
+导出时可以指定学期第一周的周一与重复周数（默认 16 周）。每条上课时段生成一个每周重复事件，事件标题包含课程代码、班别与地点，方便与其他日程一起查看。
+
 ## 4. 使用方法（How to Use）
 
 **Step 1 — 搜索课程**
@@ -136,7 +152,7 @@ CUHKSZ Timetable 是一款面向香港中文大学（深圳）在校学生的选
 
 **Step 3 — 调整课程安排**
 
-根据自己的时间偏好调整班别或课程时间，也可以修改课程颜色，方便管理个人课表。
+根据自己的时间偏好切换班别，也可以修改课程颜色，方便管理个人课表。
 
 **Step 4 — 查看学业进度**
 
@@ -146,11 +162,15 @@ CUHKSZ Timetable 是一款面向香港中文大学（深圳）在校学生的选
 
 使用分享功能生成包含当前排课方案的链接，方便保存或发送给其他同学。
 
+**Step 6 — 导出到日历**
+
+在课表页点击「导出日历」，确认第一周日期与重复周数后下载 `.ics` 文件，导入系统日历即可按周查看课程安排。
+
 ## 5. AI 工具使用说明（AI Tools）
 
-本项目开发过程中使用了 Lovable 和 Gemini 作为 AI 辅助开发工具。
+本项目开发过程中使用了 Lovable、Gemini 和 DeepSeek Harness 作为 AI 辅助开发工具。
 
-AI 工具主要用于辅助项目初始化、前端页面搭建及代码开发。其中，Lovable 主要用于将最初的想法转化为产品原型，并协助完成界面设计和初步框架搭建；Gemini 则用于后续功能的开发指导与代码实现，包括学期和时间筛选、专业进度条以及移动端适配等功能。
+AI 工具主要用于辅助项目初始化、前端页面搭建及代码开发。其中，Lovable 主要用于将最初的想法转化为产品原型，并协助完成界面设计和初步框架搭建；Gemini 则用于后续功能的开发指导与代码实现，包括学期和时间筛选、专业进度条以及移动端适配等功能；DeepSeek Harness 用于本地代码审查与重构、性能与可访问性修复、单元测试编写以及部署调试，相关改动均由项目成员复核后提交。
 
 在开发过程中，项目成员根据实际需求对 AI 生成的内容进行检查、调整和完善，并对课程搜索、排课逻辑、时间冲突检测和学业进度计算等功能进行测试。
 
@@ -189,6 +209,70 @@ AI 工具提高了开发效率，但最终的功能设计、需求判断、代�
 通过两位真实用户的体验反馈，我们发现课程规划工具不仅需要提供完整的功能，还需要关注不同学生的个性化需求以及不同设备上的使用体验。
 
 我们根据反馈完成了相应改进，并将用户反馈纳入产品开发和持续迭代的过程。
+
+## 7. 技术栈（Technology Stack）
+
+- React 19
+
+- TypeScript
+
+- TanStack Start（TanStack Router + SSR）
+
+- Tailwind CSS v4
+
+- Vite
+
+- bun（依赖管理与脚本）
+
+- Vitest + Testing Library（单元与交互测试）
+
+## 8. 重要说明（Important Notes）
+
+- 课程代码与课程名称仅供规划参考。
+
+- 课程数据来自学校课程目录的整理：部分班别没有上课时间，互斥与先修关系只覆盖了一部分。
+
+- 本工具用于学业规划，不能替代学校官方的选课系统。
+
+- 学业进度只统计所选培养方案内的课程，方案以外的学分不计入。
+
+- 请始终以学校官方系统公布的开课与选课信息为准。
+
+- 学业进度基于所选培养方案与手动标记的已完成课程计算，应作为规划参考，而非正式的学位审核结果。
+
+## 9. 本地运行（Run Locally）
+
+需要安装 Node.js。仓库同时提供 `bun.lock` 与 `package-lock.json`，开发时使用 bun，`npm install` 同样可用。
+
+```bash
+
+git clone https://github.com/NigelKongLimbusCompany/CUHKSZ-timetable.git
+
+cd CUHKSZ-timetable
+
+bun install
+
+bun run dev
+
+```
+
+## 10. 部署（Deployment）
+
+构建产物输出到 `.output`，由 nitro 决定运行目标：默认目标是 Cloudflare Workers，部署到普通 Node 主机时需要指定 `NITRO_PRESET=node-server`。
+
+```bash
+
+bun run build                               # Cloudflare Workers 预设（默认）
+
+bunx wrangler --cwd .output/server deploy   # 部署到 Cloudflare Workers
+
+NITRO_PRESET=node-server bun run build      # Node 预设
+
+node .output/server/index.mjs               # 运行 Node 产物（端口默认 3000）
+
+```
+
+向 `main` 分支推送会触发 `.github/workflows/deploy.yml`，在自建主机上拉取最新提交并重启服务容器。
 
 ---
 
@@ -262,7 +346,7 @@ Key features include:
 
 - Selection of different course sections.
 
-- Customizable class meeting times.
+- Selection of different course sections, which is how class times are changed.
 
 - Customizable course colors.
 
@@ -308,6 +392,12 @@ The application has been optimized for different screen sizes through responsive
 
 Students can access the platform on both desktop and mobile devices, making it more convenient to review their course schedules and academic progress.
 
+### 3.7 Calendar Export
+
+A timetable can be exported as an `.ics` file, which repeats weekly once imported into Apple Calendar, Google Calendar, or Outlook.
+
+The export dialog takes the Monday of the first teaching week and the number of weeks (16 by default). Every meeting becomes one weekly event, and the event title carries the course code, section, and location.
+
 ## 4. How to Use
 
 **Step 1 — Search for Courses**
@@ -332,11 +422,15 @@ The system will calculate completed credits, planned credits, and remaining requ
 
 Generate a shareable link to save or share your current course plan.
 
+**Step 6 — Export to Your Calendar**
+
+Open "Export calendar", confirm the first week date and the number of weeks, then download the `.ics` file and import it into your calendar app.
+
 ## 5. AI Tools Used
 
-Lovable and Gemini were used as AI-assisted development tools during this project.
+Lovable, Gemini, and DeepSeek Harness were used as AI-assisted development tools during this project.
 
-These tools supported the initial project setup, frontend development, and code generation. Lovable helped turn our initial idea into a working prototype and establish the website's visual design and basic structure. Gemini supported the implementation of features proposed later in the development process, including semester and time filters, undergraduate/postgraduate filters, and major and minor progress bars. Gemini also assisted with coding these features.
+These tools supported the initial project setup, frontend development, and code generation. Lovable helped turn our initial idea into a working prototype and establish the website's visual design and basic structure. Gemini supported the implementation of features proposed later in the development process, including semester and time filters, undergraduate/postgraduate filters, and major and minor progress bars. Gemini also assisted with coding these features. DeepSeek Harness supported local code review and refactoring, performance and accessibility fixes, unit tests, and deployment debugging; every change was reviewed by team members before it was committed.
 
 Team members reviewed and modified AI-generated code according to the actual project requirements and tested key functions, including course search, timetable scheduling, conflict detection, and academic progress calculations.
 
@@ -378,23 +472,29 @@ We implemented improvements based on their suggestions and incorporated real use
 
 ## 7. Technology Stack
 
-- React
+- React 19
 
 - TypeScript
 
-- TanStack Start
+- TanStack Start (TanStack Router + SSR)
 
-- Tailwind CSS
+- Tailwind CSS v4
 
 - Vite
+
+- bun (dependency management and scripts)
+
+- Vitest + Testing Library (unit and interaction tests)
 
 ## 8. Important Notes
 
 - Course codes and course names are provided for reference.
 
-- Class schedules, classrooms, and instructors are simulated data.
+- Course data is scraped from the university course catalogue: some sections have no meeting time, and exclusion/prerequisite relations are only partially covered.
 
 - The tool is intended for academic planning and does not replace the official university course registration system.
+
+- Only courses listed in the selected study scheme are counted, so credits earned outside the scheme are not reflected.
 
 - Students should always verify actual course availability and registration information through the official university system.
 
@@ -402,7 +502,7 @@ We implemented improvements based on their suggestions and incorporated real use
 
 ## 9. Run Locally
 
-Make sure Node.js and npm are installed.
+Make sure Node.js is installed. The repository ships both `bun.lock` and `package-lock.json`; `bun install` matches what this project was developed against, and `npm install` also works.
 
 ```bash
 
@@ -410,8 +510,26 @@ git clone https://github.com/NigelKongLimbusCompany/CUHKSZ-timetable.git
 
 cd CUHKSZ-timetable
 
-npm install
+bun install
 
-npm run dev
+bun run dev
 
 ```
+
+## 10. Deployment
+
+The build output goes to `.output`; nitro decides the runtime target. The default target is Cloudflare Workers, and a plain Node host needs `NITRO_PRESET=node-server`.
+
+```bash
+
+bun run build                               # Cloudflare Workers preset (default)
+
+bunx wrangler --cwd .output/server deploy   # Deploy to Cloudflare Workers
+
+NITRO_PRESET=node-server bun run build      # Node preset
+
+node .output/server/index.mjs               # Run the Node build (PORT defaults to 3000)
+
+```
+
+Pushes to `main` also trigger `.github/workflows/deploy.yml`, which pulls the latest commit on the self-hosted host and restarts the service container.
