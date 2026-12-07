@@ -67,4 +67,15 @@ export const EN: Record<MessageKey, string> = {
   "progress.met": "Requirement met",
   "progress.remaining": "Remaining",
   "lang.label": "Language",
+  "calendar.aria": "Weekly timetable",
+  "calendar.term": "{term} timetable",
+  "calendar.onlyClassHours": "class hours only",
+  "calendar.noSections":
+    "The selected sections have no usable meeting time, so nothing can be drawn.",
+  "calendar.hiddenNote": "{count} slots fall outside 8:30–21:30 and are not shown.",
+  "calendar.conflict": "Time conflict",
+  "conflict.overlap": "{aCode} {aLabel} overlaps {bCode} {bLabel}",
+  "exclusion.note": "{a} and {b} exclude each other; confirm before registering.",
+  "share.titleReady": "Copy to share with classmates",
+  "share.titleEmpty": "Timetable is empty, add a course first",
 };

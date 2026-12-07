@@ -66,6 +66,16 @@ export const ZH_HANS = {
   "progress.met": "已达学分要求",
   "progress.remaining": "还差",
   "lang.label": "语言",
+  "calendar.aria": "周历课程表",
+  "calendar.term": "{term}课表",
+  "calendar.onlyClassHours": "仅显示有课时段",
+  "calendar.noSections": "已选课程没有可显示的班别，先确认所选班别是否有上课时间",
+  "calendar.hiddenNote": "有 {count} 个时间段在 8:30–21:30 之外，未在周历中显示。",
+  "calendar.conflict": "时间冲突",
+  "conflict.overlap": "{aCode} {aLabel} 与 {bCode} {bLabel} 重叠",
+  "exclusion.note": "{a} 与 {b} 互为互斥课，通常不能同时修读，选课前请再确认一下。",
+  "share.titleReady": "复制后可分享给同学",
+  "share.titleEmpty": "课表为空，先加一门课",
 } as const;
 
 export type MessageKey = keyof typeof ZH_HANS;

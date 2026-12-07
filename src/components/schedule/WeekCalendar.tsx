@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { useI18n } from "@/i18n";
 import type { Slot } from "@/lib/schedule/conflicts";
 import { DAYS, DAY_END, DAY_START, dayLabel, formatRange, formatTime } from "@/lib/schedule/time";
 import type { Block } from "@/lib/schedule/types";
@@ -31,6 +32,7 @@ export function WeekCalendar({
   /** 点击（或回车）块时定位到对应课程卡片。 */
   onSelectBlock?: ((code: string) => void) | undefined;
 }) {
+  const { t } = useI18n();
   const [fullDay, setFullDay] = useState(false);
 
   // 渐进式披露：默认只展开有课的那几个小时，需要看整天才点开。
@@ -68,12 +70,17 @@ export function WeekCalendar({
   const hidden = blocks.filter((b) => b.end <= DAY_START || b.start >= DAY_END).length;
 
   return (
-    <section aria-label="周历课程表" className="rounded-xl border border-border bg-card shadow-sm">
+    <section
+      aria-label={t("calendar.aria")}
+      className="rounded-xl border border-border bg-card shadow-sm"
+    >
       <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
         <p className="text-xs tabular-nums text-muted-foreground">
           {formatTime(rangeStart)}–{formatTime(rangeEnd)}
-          {termLabel && <span className="ml-1.5">· {termLabel}课表</span>}
-          {!fullDay && blocks.length > 0 && <span className="ml-1.5">· 仅显示有课时段</span>}
+          {termLabel && <span className="ml-1.5">· {t("calendar.term", { term: termLabel })}</span>}
+          {!fullDay && blocks.length > 0 && (
+            <span className="ml-1.5">· {t("calendar.onlyClassHours")}</span>
+          )}
         </p>
         {blocks.length > 0 && (
           <button
@@ -85,19 +92,19 @@ export function WeekCalendar({
             {fullDay ? (
               <>
                 <ChevronUp className="size-3.5" />
-                收起到有课时间
+                {t("calendar.collapse")}
               </>
             ) : (
               <>
                 <ChevronDown className="size-3.5" />
-                显示全天
+                {t("calendar.fullDay")}
               </>
             )}
           </button>
         )}
       </div>
 
-      <p className="px-3 text-[11px] text-muted-foreground sm:hidden">左右滑动查看完整一周</p>
+      <p className="px-3 text-[11px] text-muted-foreground sm:hidden">{t("calendar.swipeHint")}</p>
       <div className="overflow-x-auto">
         <div className="min-w-[680px] px-2 pb-4 pt-2">
           <div className={cn(COLUMNS, "border-b border-border pb-2")}>
@@ -163,7 +170,7 @@ export function WeekCalendar({
                       termText,
                       b.location,
                       b.instructor,
-                      conflict ? "时间冲突" : "",
+                      conflict ? t("calendar.conflict") : "",
                     ].filter(Boolean);
                     return (
                       <div
@@ -218,9 +225,7 @@ export function WeekCalendar({
 
             {blocks.length === 0 && (
               <p className="pointer-events-none col-[2/8] row-start-1 self-center text-center text-sm text-muted-foreground">
-                {hasSelections
-                  ? "已选课程没有可显示的班别，先确认所选班别是否有上课时间"
-                  : "从左侧加入课程，课表会显示在这里"}
+                {hasSelections ? t("calendar.noSections") : t("calendar.empty")}
               </p>
             )}
           </div>

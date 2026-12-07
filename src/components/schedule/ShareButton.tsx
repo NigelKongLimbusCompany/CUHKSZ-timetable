@@ -1,5 +1,6 @@
 import { Check, Link2 } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/i18n";
 
 import { Button } from "@/components/ui/button";
 import type { PlanSearch } from "@/lib/schedule/url-state";
@@ -32,6 +33,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export function ShareButton({ search }: { search: PlanSearch }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const hasPlan = Boolean(search.s);
 
@@ -52,16 +54,16 @@ export function ShareButton({ search }: { search: PlanSearch }) {
       size="sm"
       aria-live="polite"
       disabled={!hasPlan}
-      title={hasPlan ? "复制后可分享给同学" : "课表为空，先加一门课"}
+      title={hasPlan ? t("share.titleReady") : t("share.titleEmpty")}
     >
       {status === "copied" ? <Check /> : <Link2 />}
       {status === "copied"
-        ? "已复制"
+        ? t("action.copied")
         : status === "failed"
-          ? "复制失败，请复制地址栏"
+          ? t("action.copyFailed")
           : hasPlan
-            ? "复制当前课表链接"
-            : "先加一门课再分享"}
+            ? t("action.share")
+            : t("action.shareEmpty")}
     </Button>
   );
 }
