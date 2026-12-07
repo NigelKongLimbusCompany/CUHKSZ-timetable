@@ -9,7 +9,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -277,7 +277,9 @@ export function ControlPanel({
     setOnlyAvailableNoConflict(false);
   };
 
-  const keyword = query.trim().toLowerCase();
+  // 输入框立即回显，列表用延迟值：打第一个字时不会等 1200 门课筛完才动光标。
+  const deferredQuery = useDeferredValue(query);
+  const keyword = deferredQuery.trim().toLowerCase();
   const activeSlotConfig =
     TIME_SLOT_OPTIONS.find((t) => t.id === selectedTimeSlot) ?? TIME_SLOT_OPTIONS[0];
 

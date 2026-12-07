@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Columns2, GraduationCap, ListChecks } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, startTransition, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 // 进度面板与培养方案数据只在用户打开该视图时才会用到，拆成独立 chunk。
@@ -205,7 +205,10 @@ function Index() {
     const previous = state;
     const { state: next, dropped } = switchTerm(previous, term, COURSES);
     if (next === previous) return;
-    setState((prev) => (prev === previous ? next : switchTerm(prev, term, COURSES).state));
+    // 切学期是一次大范围重算：放进 transition，界面先响应再换内容。
+    startTransition(() => {
+      setState((prev) => (prev === previous ? next : switchTerm(prev, term, COURSES).state));
+    });
     if (dropped.length > 0) {
       toast(`${dropped.length} 门课程在${term === "FALL" ? "秋季" : "春季"}没有班别，已移出课表`, {
         description: dropped.join("、"),
