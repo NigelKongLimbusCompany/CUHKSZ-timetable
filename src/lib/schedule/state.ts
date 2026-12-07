@@ -55,14 +55,15 @@ export function switchTerm(
         occupied.push(...getMeetings(target, course, section.id));
       }
 
-      const kept = state.overrides[selection.code];
-      if (!kept) continue;
+      const kept = state.overrides[selection.code] ?? {};
       const filtered: Record<string, Meeting[]> = {};
       for (const [sectionId, meetings] of Object.entries(kept)) {
         if (sectionId === CUSTOM_SECTION_ID || sections.some((s) => s.id === sectionId)) {
           filtered[sectionId] = meetings;
         }
       }
+      // 用户手加的时间段也算占用，否则新班别可能正好压在它上面。
+      occupied.push(...(filtered[CUSTOM_SECTION_ID] ?? []));
       if (Object.keys(filtered).length > 0) overrides[selection.code] = filtered;
     }
 
@@ -91,7 +92,8 @@ function countConflicts(plan: PlanState, courses: readonly Course[]): number {
     for (let j = i + 1; j < blocks.length; j += 1) {
       const a = blocks[i]!;
       const b = blocks[j]!;
-      if (a.code !== b.code && overlaps(a, b)) count += 1;
+      // 与 UI 的 findConflicts 同口径：同一门课的 LEC/TUT 自身重叠也算冲突。
+      if (overlaps(a, b)) count += 1;
     }
   }
   return count;
@@ -137,6 +139,9 @@ export function fittingPicks(
   const chosen: Section[] = [];
   let chosenMeetings: Meeting[] = [];
 
+  const timed = (section: Section) =>
+    getMeetings(state, course, section.id).some(isUsableMeeting);
+
   const fits = (meetings: readonly Meeting[]) =>
     !meetings.some(
       (meeting) =>
@@ -144,21 +149,35 @@ export function fittingPicks(
         chosenMeetings.some((other) => overlaps(meeting, other)),
     );
 
-  const search = (index: number): boolean => {
+  // 有时间的班别先试；只有整门课都没时间时才允许挑「时间待定」的班别。
+  const hasTimed = groups.some((sections) => sections.some(timed));
+
+  const search = (index: number, allowUntimed: boolean): boolean => {
     if (index === groups.length) return true;
-    for (const section of groups[index] ?? []) {
+    const candidates = groups[index] ?? [];
+    const ordered = allowUntimed ? [...candidates].sort((a, b) => Number(timed(b)) - Number(timed(a))) : candidates;
+    for (const section of ordered) {
       const meetings = getMeetings(state, course, section.id).filter(isUsableMeeting);
-      if (meetings.length === 0 || !fits(meetings)) continue;
+      if (meetings.length === 0) {
+        if (!allowUntimed) continue;
+        chosen.push(section);
+        if (search(index + 1, allowUntimed)) return true;
+        chosen.pop();
+        continue;
+      }
+      if (!fits(meetings)) continue;
       chosen.push(section);
       chosenMeetings = [...chosenMeetings, ...meetings];
-      if (search(index + 1)) return true;
+      if (search(index + 1, allowUntimed)) return true;
       chosen.pop();
       chosenMeetings = chosenMeetings.slice(0, chosenMeetings.length - meetings.length);
     }
     return false;
   };
 
-  if (!search(0)) return null;
+  // 先严格排：每个班别都有时间且不撞课表。排不出来再放宽到「有时间的班别优先，其余时间待定」。
+  const placed = search(0, false) || (hasTimed && search(0, true));
+  if (!placed) return null;
   const picks: Partial<Record<SectionType, string>> = {};
   for (const section of chosen) picks[section.type] = section.id;
   return picks;

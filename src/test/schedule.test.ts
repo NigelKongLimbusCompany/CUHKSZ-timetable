@@ -543,3 +543,62 @@ describe("calendar export", () => {
     expect(none).toContain("COUNT=1");
   });
 });
+
+describe("old underscore links", () => {
+  it("restores every course instead of only the first chunk", () => {
+    // 旧格式用 "_" 拼接，而班别 id 本身带下划线，旧解码会把整串当成一个块。
+    const state = decodeState(
+      { s: "STA2001-FALL_L01-2f6f5e-ffffff_MAT1001-FALL_L03-3b5b92-ffffff" },
+      COURSES,
+    );
+    expect(state.term).toBe("FALL");
+    expect(state.selections.map((selection) => selection.code)).toEqual(["STA2001", "MAT1001"]);
+    expect(state.selections[0]?.picks.LEC).toBe("FALL_L01");
+  });
+});
+
+describe("fitting keeps timed sections when a part has no time", () => {
+  const synthetic: Course = {
+    code: "TST1000",
+    name: "混合时间",
+    credits: 3,
+    language: "English",
+    quota: 10,
+    school: "S",
+    level: "UG",
+    terms: ["FALL"],
+    prerequisites: [],
+    exclusions: [],
+    note: "",
+    sections: [
+      {
+        id: "FALL_L01",
+        term: "FALL",
+        type: "LEC",
+        label: "LEC 01",
+        instructor: "",
+        meetings: [{ day: 1, start: 540, end: 600, location: "R1" }],
+      },
+      {
+        id: "FALL_T01",
+        term: "FALL",
+        type: "TUT",
+        label: "TUT 01",
+        instructor: "",
+        meetings: [],
+      },
+    ],
+  };
+
+  it("adds the course with the timed lecture and an undated tutorial", () => {
+    expect(fittingPicks(emptyPlan("FALL"), synthetic, [], "FALL")).toEqual({
+      LEC: "FALL_L01",
+      TUT: "FALL_T01",
+    });
+  });
+
+  it("still refuses a course whose sections can never fit the timetable", () => {
+    const blocked = [{ day: 1, start: 540, end: 600, location: "R1" }];
+    expect(fittingPicks(emptyPlan("FALL"), synthetic, blocked, "FALL")).toBeNull();
+  });
+});

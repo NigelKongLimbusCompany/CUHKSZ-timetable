@@ -23,7 +23,10 @@ const MAX_LOCATION = 40;
 /** Separates selections in `s`; "~" survives URLs untouched and occurs in no code or section id. */
 const SELECTION_SEPARATOR = "~";
 function splitSelections(raw: string): string[] {
-  return raw === "" ? [] : raw.split(SELECTION_SEPARATOR);
+  if (raw === "") return [];
+  if (raw.includes(SELECTION_SEPARATOR)) return raw.split(SELECTION_SEPARATOR);
+  // 旧链接用 "_" 连接，但班别 id 自带下划线（FALL_L01）：只在下划线后紧跟课程代码时才切。
+  return raw.split(/_(?=[A-Z]{2,}\d{3,4}[A-Z]?-)/).filter(Boolean);
 }
 
 function toBase64Url(text: string): string {
