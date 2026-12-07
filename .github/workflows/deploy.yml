@@ -65,5 +65,6 @@ jobs:
               echo
               echo "--- host ---"
               df -h / | tail -1
-            } > public/_diag.txt 2>&1
+              echo "--- production probe ---"
+              docker exec timetable sh -lc 'cd /app && (PORT=3100 nohup node .output/server/index.mjs > /tmp/prod.log 2>&1 & ) ; sleep 10 ; curl -s -o /dev/null -w "prod3100=%{http_code}\n" --max-time 8 http://127.0.0.1:3100/ ; curl -s --max-time 8 http://127.0.0.1:3100/ | head -c 200 ; echo ; tail -25 /tmp/prod.log ; pkill -f "node .output/server" >/dev/null 2>&1 || true' 2>&1            } > public/_diag.txt 2>&1
             cat public/_diag.txt
