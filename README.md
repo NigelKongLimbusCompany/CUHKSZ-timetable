@@ -274,6 +274,8 @@ node .output/server/index.mjs               # 运行 Node 产物（端口默认 
 
 向 `main` 分支推送会触发 `.github/workflows/deploy.yml`，在自建主机上拉取最新提交并重启服务容器。
 
+自建主机的容器默认跑的是 `npx vite`（开发模式，首屏会下发一百多个未打包的模块）。要换成生产产物，在服务器上执行 `bash /home/myweb/scripts/switch-to-production.sh --apply`：脚本会改写 1panel 的运行配置、重启容器、轮询本机端口确认页面已起来，失败自动回滚到原配置。同一台机器切换后首屏从约 14 MB 降到约 1 MB。
+
 ---
 
 # English Version
@@ -533,3 +535,5 @@ node .output/server/index.mjs               # Run the Node build (PORT defaults 
 ```
 
 Pushes to `main` also trigger `.github/workflows/deploy.yml`, which pulls the latest commit on the self-hosted host and restarts the service container.
+
+The self-hosted container runs `npx vite` by default, so the first page load pulls over a hundred unbundled modules. To serve the production build instead, run `bash /home/myweb/scripts/switch-to-production.sh --apply` on that host: it rewrites the 1panel run configuration, restarts the container, polls the local port until the page answers, and rolls back automatically if it does not. On the same machine this drops the first load from roughly 14 MB to about 1 MB.

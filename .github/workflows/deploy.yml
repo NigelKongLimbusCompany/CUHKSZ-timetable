@@ -9,7 +9,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull latest code and restart the container
+      - name: SSH into Server and Pull Latest Code
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_IP }}
@@ -17,54 +17,9 @@ jobs:
           password: ${{ secrets.SERVER_PASSWORD }}
           port: 22
           script: |
-            set -u
-            ENV_FILE=/opt/1panel/runtime/node/timetable/.env
             cd /home/myweb
             git fetch --all
             git reset --hard origin/main
-
-            # 运行方式恢复到 1panel 默认的 dev 模式：容器照样能服务，先把站点救回来。
-            if [ -f "$ENV_FILE.bak" ]; then
-              cp -f "$ENV_FILE.bak" "$ENV_FILE"
-            else
-              {
-                grep -vE '^(CUSTOM_SCRIPT|RUN_INSTALL|EXEC_SCRIPT)=' "$ENV_FILE"
-                echo 'CUSTOM_SCRIPT=0'
-                echo 'RUN_INSTALL=1'
-                echo 'EXEC_SCRIPT=dev'
-              } > "$ENV_FILE.new"
-              mv "$ENV_FILE.new" "$ENV_FILE"
-            fi
-
-            docker exec timetable npm install --no-audit --no-fund || true
-            docker restart timetable || true
-
-            ok=0
-            for i in $(seq 1 45); do
-              sleep 4
-              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3000/ || true)
-              if [ "$code" = "200" ]; then ok=1; break; fi
-            done
-            echo "health_ok=$ok"
-
-            {
-              echo "# deploy diagnostics"
-              echo "commit: $(git rev-parse --short HEAD)"
-              echo "date: $(date -Is)"
-              echo "ok: $ok"
-              echo "--- run mode ---"
-              grep -E '^(EXEC_SCRIPT|CUSTOM_SCRIPT|RUN_INSTALL)=' "$ENV_FILE" 2>&1
-              echo "--- container ---"
-              docker inspect timetable --format 'image: {{.Config.Image}}'
-              docker inspect timetable --format 'status: {{.State.Status}} exit: {{.State.ExitCode}} started: {{.State.StartedAt}}'
-              echo "pid1: $(docker exec timetable cat /proc/1/cmdline 2>&1 | tr '\0' ' ')"
-              echo "--- logs (tail) ---"
-              docker logs --tail 30 timetable 2>&1
-              echo "--- artifacts ---"
-              ls -1 .output 2>&1 | tr '\n' ' '
-              echo
-              echo "--- host ---"
-              df -h / | tail -1
-              echo "--- production probe ---"
-              docker exec timetable sh -lc 'cd /app && (PORT=3100 nohup node .output/server/index.mjs > /tmp/prod.log 2>&1 & ) ; sleep 10 ; curl -s -o /dev/null -w "prod3100=%{http_code}\n" --max-time 8 http://127.0.0.1:3100/ ; curl -s --max-time 8 http://127.0.0.1:3100/ | head -c 200 ; echo ; tail -25 /tmp/prod.log ; pkill -f "node .output/server" >/dev/null 2>&1 || true' 2>&1            } > public/_diag.txt 2>&1
-            cat public/_diag.txt
+            rm -f public/_diag.txt .output/public/_diag.txt
+            docker exec timetable npm install
+            docker restart timetable
