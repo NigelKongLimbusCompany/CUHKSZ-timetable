@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { ConflictBanner } from "@/components/schedule/ConflictBanner";
 import { SelectedCourseCard } from "@/components/schedule/SelectedCourseCard";
 import { WeekCalendar } from "@/components/schedule/WeekCalendar";
 import type { Slot } from "@/lib/schedule/conflicts";
@@ -134,5 +135,36 @@ describe("calendar blocks are reachable without a mouse", () => {
       />,
     );
     expect(screen.getByRole("button", { name: /时间冲突/ })).toBeTruthy();
+  });
+});
+
+describe("conflict banner counting", () => {
+  const base: Block = {
+    key: "A:L1:0",
+    code: "AAAA1001",
+    sectionId: "L1",
+    label: "LEC 01",
+    day: 1,
+    start: 540,
+    end: 600,
+    location: "R1",
+    instructor: "T",
+    bg: "#000000",
+    fg: "#ffffff",
+  };
+  const other: Block = { ...base, key: "B:L1:0", code: "BBBB2002", sectionId: "L1", label: "LEC 01" };
+
+  it("counts merged rows, not raw overlaps", () => {
+    render(
+      <ConflictBanner
+        conflicts={[
+          { a: base, b: other, day: 1, start: 560, end: 590 },
+          { a: base, b: other, day: 3, start: 560, end: 590 },
+        ]}
+        exclusions={[]}
+      />,
+    );
+    expect(screen.getByText(/发现 1 处时间冲突/)).toBeTruthy();
+    expect(screen.getByText(/周一\/周三/)).toBeTruthy();
   });
 });
