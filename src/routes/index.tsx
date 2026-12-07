@@ -1,30 +1,59 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Columns2, GraduationCap, ListChecks } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
-import { DegreeProgressPanel } from "@/components/DegreeProgressPanel";
+// 进度面板与培养方案数据只在用户打开该视图时才会用到，拆成独立 chunk。
+const DegreeProgressPanel = lazy(() =>
+  import("@/components/DegreeProgressPanel").then((module) => ({
+    default: module.DegreeProgressPanel,
+  })),
+);
+
+// 悬停/聚焦时预取进度面板，点击时通常已经就绪。
+const prefetchProgress = () => {
+  void import("@/components/DegreeProgressPanel");
+};
+
+function ProgressFallback() {
+  return (
+    <div className="grid min-h-[220px] place-items-center rounded-xl border border-border bg-card text-sm text-muted-foreground">
+      正在加载修读进度…
+    </div>
+  );
+}
+
 import { ConflictBanner } from "@/components/schedule/ConflictBanner";
 import { ControlPanel } from "@/components/schedule/ControlPanel";
 import { ShareButton } from "@/components/schedule/ShareButton";
 import { WeekCalendar } from "@/components/schedule/WeekCalendar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { findConflicts, findExclusions, layoutBlocks } from "@/lib/schedule/conflicts";
-import { COURSES, EXAMPLE_CODES } from "@/lib/schedule/courses";
+import { buildCalendar, nextMonday, parseDateInput, toDateInputValue } from "@/lib/schedule/ics";
+import { isUsableMeeting } from "@/lib/schedule/time";
+import { COURSE_BY_CODE } from "@/lib/schedule/catalogue";
+import { COURSES } from "@/lib/schedule/courses";
+import { EXAMPLE_CODES_BY_TERM } from "@/lib/schedule/examples";
 import {
   addCourse,
-  EMPTY_STATE,
+  emptyPlan,
+  getMeetings,
+  fittingPicks,
   removeCourse,
   resetMeetings,
   resolveBlocks,
   setColors,
   setMeetings,
   setPick,
+  switchTerm,
 } from "@/lib/schedule/state";
 import type { PlanState } from "@/lib/schedule/types";
 import { decodeState, encodeState, type PlanSearch } from "@/lib/schedule/url-state";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { COMPETITION_ZH as CREDIT, ORGANIZER_ZH, SiteFooter } from "@/components/Attribution";
 
-const CREDIT = "2026 AI Vibe Coding 大赛";
 const TITLE = "选课试排器｜课表试排与冲突检测";
 const DESCRIPTION =
   "基于真实课程数据试排课表、检测冲突、用链接分享，实际开课与时间请以教务系统为准。";
@@ -60,31 +89,28 @@ function Index() {
   // effect below mirrors it back into the address bar.
   const [state, setState] = useState<PlanState>(() => decodeState(search, COURSES));
   const [ready, setReady] = useState(false);
-  const [selectedTerm, setSelectedTerm] = useState<"ALL" | "FALL" | "SPRING">("ALL");
   const [selectedLevel, setSelectedLevel] = useState<"ALL" | "UG" | "PG">("ALL");
   const [mobileTab, setMobileTab] = useState<"panel" | "calendar">("panel");
   const [mainView, setMainView] = useState<MainView>("schedule");
+  const [focusCode, setFocusCode] = useState<{ code: string; id: number } | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportStart, setExportStart] = useState(() => toDateInputValue(nextMonday()));
+  const [exportWeeks, setExportWeeks] = useState(16);
+  const isMobile = useIsMobile();
   useEffect(() => setReady(true), []);
 
   // 【2 的位置】从 state.selections 提取当前已选课程代码，传给修读进度组件做“本学期拟选”双色预览
-  const plannedCourseCodes = useMemo(
-    () => state.selections.map((s) => s.code),
-    [state.selections],
-  );
+  const plannedCourseCodes = useMemo(() => state.selections.map((s) => s.code), [state.selections]);
 
+  // 课表属于一个学期：课程列表只列该学期开课的课程。
   const visibleCourses = useMemo(() => {
     return COURSES.filter((course) => {
-      const terms = (course as { terms?: string[] }).terms;
-      const matchesTerm =
-        selectedTerm === "ALL" || (Array.isArray(terms) ? terms.includes(selectedTerm) : true);
-
+      const matchesTerm = course.terms.includes(state.term);
       const level = (course as { level?: string }).level;
-      const matchesLevel =
-        selectedLevel === "ALL" || (level ? level === selectedLevel : true);
-
+      const matchesLevel = selectedLevel === "ALL" || (level ? level === selectedLevel : true);
       return matchesTerm && matchesLevel;
     });
-  }, [selectedTerm, selectedLevel]);
+  }, [state.term, selectedLevel]);
 
   const encoded = useMemo(() => encodeState(state), [state]);
   useEffect(() => {
@@ -95,7 +121,32 @@ function Index() {
     return () => window.clearTimeout(timer);
   }, [encoded, navigate]);
 
+  // 块只含当前学期。
   const blocks = useMemo(() => resolveBlocks(state, COURSES), [state]);
+  useEffect(() => {
+    if (!focusCode) return;
+    document
+      .getElementById(`selected-${focusCode.code}`)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const timer = window.setTimeout(() => setFocusCode(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [focusCode]);
+
+  const focusCourse = (code: string) => {
+    // 卡片只在「排课表」视图里，定位前先切回去。
+    setMainView("schedule");
+    if (isMobile) setMobileTab("panel");
+    setFocusCode({ code, id: Date.now() });
+  };
+
+  const occupiedMeetings = useMemo(
+    () => blocks.map((b) => ({ day: b.day, start: b.start, end: b.end, location: b.location })),
+    [blocks],
+  );
+  const termLabel = state.term === "FALL" ? "秋季" : "春季";
+  // 移动端只挂载当前标签页，桌面端两个都渲染。
+  const showPanel = !isMobile || mobileTab === "panel";
+  const showCalendar = !isMobile || mobileTab === "calendar";
   const conflicts = useMemo(() => findConflicts(blocks), [blocks]);
   const slots = useMemo(() => layoutBlocks(blocks), [blocks]);
   const exclusions = useMemo(
@@ -119,14 +170,137 @@ function Index() {
     [exclusions],
   );
 
-  const credits = state.selections.reduce(
-    (sum, sel) => sum + (COURSES.find((c) => c.code === sel.code)?.credits ?? 0),
-    0,
+  const credits = useMemo(
+    () =>
+      state.selections.reduce((sum, sel) => sum + (COURSE_BY_CODE.get(sel.code)?.credits ?? 0), 0),
+    [state.selections],
   );
 
   const addByCode = (prev: PlanState, code: string) => {
     const course = COURSES.find((c) => c.code === code);
-    return course ? addCourse(prev, course) : prev;
+    // 课表只属于一个学期：本学期没开课的课程不能加进来。
+    if (!course || !course.terms.includes(prev.term)) return prev;
+    // 挑一组不撞当前课表的班别；优先本学期的班别。
+    const occupied = resolveBlocks(prev, COURSES).map((block) => ({
+      day: block.day,
+      start: block.start,
+      end: block.end,
+      location: block.location,
+    }));
+    const picks = fittingPicks(prev, course, occupied, prev.term);
+    return picks ? addCourse(prev, course, picks) : addCourse(prev, course);
+  };
+
+  // 切学期：重排班别，未开课课程移出（可撤销）。
+  const changeTerm = (term: PlanState["term"]) => {
+    const previous = state;
+    const { state: next, dropped } = switchTerm(previous, term, COURSES);
+    if (next === previous) return;
+    setState((prev) => (prev === previous ? next : switchTerm(prev, term, COURSES).state));
+    if (dropped.length > 0) {
+      toast(`${dropped.length} 门课程在${term === "FALL" ? "秋季" : "春季"}没有班别，已移出课表`, {
+        description: dropped.join("、"),
+        duration: 5000,
+        action: { label: "撤销", onClick: () => setState(previous) },
+      });
+    }
+  };
+
+  // addByCode 保持纯函数，示例批量载入也用它。
+  const handleAdd = (code: string) => {
+    const next = addByCode(state, code);
+    if (next === state) return;
+    // 常规路径直接用预算结果；若期间已有别的更新，则基于最新状态重算，快速连点不会丢课。
+    setState((prev) => (prev === state ? next : addByCode(prev, code)));
+    const course = COURSE_BY_CODE.get(code);
+    const picks = Object.values(next.selections.find((s) => s.code === code)?.picks ?? {}).filter(
+      (id): id is string => typeof id === "string",
+    );
+    const hasTime =
+      course !== undefined &&
+      picks.some((id) => getMeetings(next, course, id).some(isUsableMeeting));
+    focusCourse(code);
+    if (!hasTime) {
+      toast(`${code} 没有可用的上课时间`, {
+        description: "课表上不会显示它；可在卡片里的「编辑时间段」补上。",
+        duration: 5000,
+      });
+    }
+  };
+
+  const downloadCalendar = () => {
+    const start = parseDateInput(exportStart);
+    if (!start) {
+      toast("日期格式不对", { description: "请填 YYYY-MM-DD，例如 2026-09-07。" });
+      return;
+    }
+    const ics = buildCalendar(blocks, {
+      startDate: start,
+      weeks: exportWeeks,
+      calendarName: `CUHKSZ 课表 ${termLabel}`,
+    });
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `cuhksz-timetable-${state.term.toLowerCase()}.ics`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast("已生成日历文件", {
+      description: `${blocks.length} 个时段 · 每周重复 ${exportWeeks} 周`,
+    });
+  };
+
+  // 移除后把焦点交给下一张卡片（没有则上一张，再没有就搜索框），键盘用户不会掉到 body。
+  const focusCardAfterRemove = (code: string | undefined) => {
+    window.setTimeout(() => {
+      const target = code
+        ? document.querySelector<HTMLElement>(`[aria-label="移除 ${code}"]`)
+        : null;
+      (target ?? document.querySelector<HTMLElement>('input[type="search"]'))?.focus();
+    }, 0);
+  };
+
+  // 清空与移除都是破坏性操作：即时生效，但给 5 秒撤销窗口。
+  const clearTimetable = () => {
+    const previous = state;
+    if (previous.selections.length === 0) return;
+    setState(emptyPlan(state.term));
+    focusCardAfterRemove(undefined);
+    toast(`已清空 ${previous.selections.length} 门课程`, {
+      description: "整张课表已移除",
+      duration: 5000,
+      action: { label: "撤销", onClick: () => setState(previous) },
+    });
+  };
+
+  const removeByCode = (code: string) => {
+    const index = state.selections.findIndex((selection) => selection.code === code);
+    if (index === -1) return;
+    const removed = state.selections[index]!;
+    const removedOverrides = state.overrides[code];
+    const nextSelection = state.selections[index + 1] ?? state.selections[index - 1];
+    setState((prev) => removeCourse(prev, code));
+    focusCardAfterRemove(nextSelection?.code);
+    toast(`已移除 ${code}`, {
+      duration: 5000,
+      action: {
+        label: "撤销",
+        onClick: () =>
+          setState((prev) => {
+            if (prev.selections.some((selection) => selection.code === code)) return prev;
+            const selections = [...prev.selections];
+            selections.splice(Math.min(index, selections.length), 0, removed);
+            return {
+              ...prev,
+              selections,
+              overrides: removedOverrides
+                ? { ...prev.overrides, [code]: removedOverrides }
+                : prev.overrides,
+            };
+          }),
+      },
+    });
   };
 
   return (
@@ -142,12 +316,14 @@ function Index() {
                 {CREDIT}
               </span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-              {DESCRIPTION}
-            </p>
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{DESCRIPTION}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">{ORGANIZER_ZH}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="mr-1 text-xs tabular-nums text-muted-foreground sm:text-sm" data-testid="summary">
+            <p
+              className="mr-1 text-xs tabular-nums text-muted-foreground sm:text-sm"
+              data-testid="summary"
+            >
               已选 <span className="font-semibold text-foreground">{state.selections.length}</span>{" "}
               门 · <span className="font-semibold text-foreground">{credits}</span> 学分
             </p>
@@ -156,7 +332,16 @@ function Index() {
               variant="outline"
               size="sm"
               disabled={state.selections.length === 0}
-              onClick={() => setState(EMPTY_STATE)}
+              aria-expanded={exportOpen}
+              onClick={() => setExportOpen((open) => !open)}
+            >
+              导出日历
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={state.selections.length === 0}
+              onClick={clearTimetable}
             >
               清空课表
             </Button>
@@ -181,6 +366,8 @@ function Index() {
               size="sm"
               variant={mainView === "progress" ? "default" : "outline"}
               onClick={() => setMainView("progress")}
+              onPointerEnter={prefetchProgress}
+              onFocus={prefetchProgress}
               className="gap-1.5"
             >
               <GraduationCap className="size-3.5" />
@@ -191,6 +378,8 @@ function Index() {
               size="sm"
               variant={mainView === "split" ? "default" : "outline"}
               onClick={() => setMainView("split")}
+              onPointerEnter={prefetchProgress}
+              onFocus={prefetchProgress}
               className="hidden gap-1.5 lg:inline-flex"
             >
               <Columns2 className="size-3.5" />
@@ -242,64 +431,125 @@ function Index() {
         )}
       </header>
 
-      <ConflictBanner conflicts={conflicts} exclusions={exclusions} />
+      {exportOpen && (
+        <div className="mx-auto w-full max-w-[1500px] px-3.5 sm:px-4">
+          <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
+            <label className="grid gap-1">
+              <span className="text-xs text-muted-foreground">开学第一周周一</span>
+              <Input
+                type="date"
+                value={exportStart}
+                onChange={(event) => setExportStart(event.target.value)}
+                className="w-40"
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-xs text-muted-foreground">排几周</span>
+              <Input
+                type="number"
+                min={1}
+                max={30}
+                value={exportWeeks}
+                onChange={(event) => setExportWeeks(Number(event.target.value) || 1)}
+                className="w-24"
+              />
+            </label>
+            <Button size="sm" onClick={downloadCalendar}>
+              下载 .ics
+            </Button>
+            <p className="pb-1 text-xs text-muted-foreground">
+              按周重复；导入手机日历后会出现在每周对应时段。
+            </p>
+          </div>
+        </div>
+      )}
+
+      <ConflictBanner conflicts={conflicts} exclusions={exclusions} onSelect={focusCourse} />
 
       <main className="mx-auto w-full max-w-[1500px] flex-1 px-3.5 py-3.5 sm:px-4 sm:py-4">
         {mainView === "schedule" && (
           <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
-            <div className={cn(mobileTab !== "panel" && "hidden lg:block")}>
-              <ControlPanel
-                courses={visibleCourses}
-                selectedTerm={selectedTerm}
-                onSelectTerm={setSelectedTerm}
-                selectedLevel={selectedLevel}
-                onSelectLevel={setSelectedLevel}
-                state={state}
-                conflictCodes={conflictCodes}
-                exclusionCodes={exclusionCodes}
-                onAdd={(code) => setState((prev) => addByCode(prev, code))}
-                onRemove={(code) => setState((prev) => removeCourse(prev, code))}
-                onPick={(code, type, sectionId) =>
-                  setState((prev) => setPick(prev, code, type, sectionId))
-                }
-                onColors={(code, colors) => setState((prev) => setColors(prev, code, colors))}
-                onMeetings={(code, sectionId, meetings) =>
-                  setState((prev) => setMeetings(prev, code, sectionId, meetings))
-                }
-                onResetMeetings={(code, sectionId) =>
-                  setState((prev) => resetMeetings(prev, code, sectionId))
-                }
-                onLoadExample={() => setState(EXAMPLE_CODES.reduce(addByCode, EMPTY_STATE))}
-                onOpenMobileCalendar={() => setMobileTab("calendar")}
-              />
-            </div>
+            {showPanel && (
+              <div>
+                <ControlPanel
+                  focusedCode={focusCode?.code}
+                  courses={visibleCourses}
+                  allCourses={COURSES}
+                  selectedTerm={state.term}
+                  onSelectTerm={changeTerm}
+                  selectedLevel={selectedLevel}
+                  onSelectLevel={setSelectedLevel}
+                  state={state}
+                  occupiedMeetings={occupiedMeetings}
+                  conflictCodes={conflictCodes}
+                  exclusionCodes={exclusionCodes}
+                  onAdd={handleAdd}
+                  onRemove={removeByCode}
+                  onPick={(code, type, sectionId) =>
+                    setState((prev) => setPick(prev, code, type, sectionId))
+                  }
+                  onColors={(code, colors) => setState((prev) => setColors(prev, code, colors))}
+                  onMeetings={(code, sectionId, meetings) =>
+                    setState((prev) => setMeetings(prev, code, sectionId, meetings))
+                  }
+                  onResetMeetings={(code, sectionId) =>
+                    setState((prev) => resetMeetings(prev, code, sectionId))
+                  }
+                  onLoadExample={() =>
+                    setState(
+                      EXAMPLE_CODES_BY_TERM[state.term].reduce(addByCode, emptyPlan(state.term)),
+                    )
+                  }
+                  onOpenMobileCalendar={() => setMobileTab("calendar")}
+                />
+              </div>
+            )}
 
-            <div className={cn("min-w-0", mobileTab !== "calendar" && "hidden lg:block")}>
-              <WeekCalendar blocks={blocks} slots={slots} conflictKeys={conflictKeys} />
-            </div>
+            {showCalendar && (
+              <div className="min-w-0">
+                <WeekCalendar
+                  blocks={blocks}
+                  slots={slots}
+                  conflictKeys={conflictKeys}
+                  termLabel={termLabel}
+                  hasSelections={state.selections.length > 0}
+                  onSelectBlock={focusCourse}
+                />
+              </div>
+            )}
           </div>
         )}
 
         {mainView === "progress" && (
-          <DegreeProgressPanel plannedCourseCodes={plannedCourseCodes} />
+          <Suspense fallback={<ProgressFallback />}>
+            <DegreeProgressPanel
+              plannedCourseCodes={plannedCourseCodes}
+              onLocateCourse={focusCourse}
+            />
+          </Suspense>
         )}
 
         {mainView === "split" && (
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-            <WeekCalendar blocks={blocks} slots={slots} conflictKeys={conflictKeys} />
-            <DegreeProgressPanel plannedCourseCodes={plannedCourseCodes} />
+            <WeekCalendar
+              blocks={blocks}
+              slots={slots}
+              conflictKeys={conflictKeys}
+              termLabel={termLabel}
+              hasSelections={state.selections.length > 0}
+              onSelectBlock={focusCourse}
+            />
+            <Suspense fallback={<ProgressFallback />}>
+              <DegreeProgressPanel
+                plannedCourseCodes={plannedCourseCodes}
+                onLocateCourse={focusCourse}
+              />
+            </Suspense>
           </div>
         )}
       </main>
 
-      <footer className="border-t border-border bg-card/70">
-        <div className="mx-auto w-full max-w-[1500px] px-3.5 py-4 text-sm sm:px-4">
-          <p className="font-display font-semibold">{CREDIT}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            课程代码与名称仅作参考，班别时间、教室与教师均为模拟数据，请以学校教务系统为准。本页未使用任何学校官方标识。
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
