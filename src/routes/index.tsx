@@ -30,7 +30,13 @@ import { WeekCalendar } from "@/components/schedule/WeekCalendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findConflicts, findExclusions, layoutBlocks } from "@/lib/schedule/conflicts";
-import { buildCalendar, mondayOfWeek, nextMonday, parseDateInput, toDateInputValue } from "@/lib/schedule/ics";
+import {
+  buildCalendar,
+  mondayOfWeek,
+  nextMonday,
+  parseDateInput,
+  toDateInputValue,
+} from "@/lib/schedule/ics";
 import { isUsableMeeting } from "@/lib/schedule/time";
 import { COURSE_BY_CODE } from "@/lib/schedule/catalogue";
 import { COURSES } from "@/lib/schedule/courses";

@@ -139,8 +139,7 @@ export function fittingPicks(
   const chosen: Section[] = [];
   let chosenMeetings: Meeting[] = [];
 
-  const timed = (section: Section) =>
-    getMeetings(state, course, section.id).some(isUsableMeeting);
+  const timed = (section: Section) => getMeetings(state, course, section.id).some(isUsableMeeting);
 
   const fits = (meetings: readonly Meeting[]) =>
     !meetings.some(
@@ -155,7 +154,9 @@ export function fittingPicks(
   const search = (index: number, allowUntimed: boolean): boolean => {
     if (index === groups.length) return true;
     const candidates = groups[index] ?? [];
-    const ordered = allowUntimed ? [...candidates].sort((a, b) => Number(timed(b)) - Number(timed(a))) : candidates;
+    const ordered = allowUntimed
+      ? [...candidates].sort((a, b) => Number(timed(b)) - Number(timed(a)))
+      : candidates;
     for (const section of ordered) {
       const meetings = getMeetings(state, course, section.id).filter(isUsableMeeting);
       if (meetings.length === 0) {
