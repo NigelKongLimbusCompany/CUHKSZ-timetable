@@ -10,6 +10,7 @@ const PHRASES: ReadonlyArray<readonly [string, string]> = [
   ["里面", "裡面"],
   ["发现", "發現"],
   ["头发", "頭髮"],
+  ["日历", "日曆"],
 ];
 
 const CHAR_PAIRS: ReadonlyArray<readonly [string, string]> = [

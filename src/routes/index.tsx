@@ -56,6 +56,8 @@ import {
 } from "@/lib/schedule/state";
 import type { PlanState } from "@/lib/schedule/types";
 import { decodeState, encodeState, type PlanSearch } from "@/lib/schedule/url-state";
+import { isLang, useI18n, type Lang } from "@/i18n";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { COMPETITION_ZH as CREDIT, ORGANIZER_ZH, SiteFooter } from "@/components/Attribution";
@@ -67,14 +69,17 @@ const DESCRIPTION =
 type MainView = "schedule" | "progress" | "split";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): PlanSearch => {
-    const result: PlanSearch = {};
+  validateSearch: (search: Record<string, unknown>): PlanSearch & { lang?: Lang } => {
+    const result: PlanSearch & { lang?: Lang } = {};
     const t = search["t"];
     const s = search["s"];
     const o = search["o"];
+    const lang = search["lang"];
     if (t === "FALL" || t === "SPRING") result.t = t;
     if (typeof s === "string" && s !== "") result.s = s;
     if (typeof o === "string" && o !== "") result.o = o;
+    // 语言是纯展示参数，不参与课表解码，但要留在 URL 上供 SSR 与分享使用。
+    if (isLang(lang)) result.lang = lang;
     return result;
   },
   head: () => ({
@@ -92,6 +97,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const search = Route.useSearch();
+  const { lang, t } = useI18n();
   const navigate = Route.useNavigate();
   // The link is read once on load; afterwards this state is the working copy and the
   // effect below mirrors it back into the address bar.
@@ -125,10 +131,12 @@ function Index() {
   useEffect(() => {
     // Short delay: dragging a color picker would otherwise hit the browser's history rate limit.
     const timer = window.setTimeout(() => {
-      void navigate({ to: ".", search: encoded, replace: true, resetScroll: false });
+      // 语言也在 URL 上，同步状态时不能把它冲掉。
+      const next = lang === "zh-Hans" ? encoded : { ...encoded, lang };
+      void navigate({ to: ".", search: next, replace: true, resetScroll: false });
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [encoded, navigate]);
+  }, [encoded, lang, navigate]);
 
   // 块只含当前学期。
   const blocks = useMemo(() => resolveBlocks(state, COURSES), [state]);
@@ -354,22 +362,28 @@ function Index() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
-                选课试排器
+                {t("app.title")}
               </h1>
               <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                 {CREDIT}
               </span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{DESCRIPTION}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">{ORGANIZER_ZH}</p>
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{t("app.subtitle")}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">
+              {t("app.organizer")}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <LanguageSwitcher />
             <p
               className="mr-1 text-xs tabular-nums text-muted-foreground sm:text-sm"
               data-testid="summary"
             >
-              已选 <span className="font-semibold text-foreground">{state.selections.length}</span>{" "}
-              门 · <span className="font-semibold text-foreground">{credits}</span> 学分
+              {t("summary.selected")}{" "}
+              <span className="font-semibold text-foreground">{state.selections.length}</span>{" "}
+              {t("summary.courses")} ·{" "}
+              <span className="font-semibold text-foreground">{credits}</span>{" "}
+              {t("summary.credits")}
             </p>
             <ShareButton search={encoded} />
             <Button
@@ -379,7 +393,7 @@ function Index() {
               aria-expanded={exportOpen}
               onClick={() => setExportOpen((open) => !open)}
             >
-              导出日历
+              {t("action.export")}
             </Button>
             <Button
               variant="outline"
@@ -391,7 +405,7 @@ function Index() {
               className="gap-1.5"
             >
               <Trash2 className="size-3.5" />
-              <span className="hidden sm:inline">清空课表</span>
+              <span className="hidden sm:inline">{t("action.clear")}</span>
             </Button>
           </div>
         </div>
@@ -407,7 +421,7 @@ function Index() {
               className="gap-1.5"
             >
               <CalendarDays className="size-3.5" />
-              排课表
+              {t("nav.schedule")}
             </Button>
             <Button
               type="button"
@@ -419,7 +433,7 @@ function Index() {
               className="gap-1.5"
             >
               <GraduationCap className="size-3.5" />
-              专业修读进度
+              {t("nav.progress")}
             </Button>
             <Button
               type="button"
@@ -431,7 +445,7 @@ function Index() {
               className="hidden gap-1.5 lg:inline-flex"
             >
               <Columns2 className="size-3.5" />
-              课表 + 进度对照
+              {t("nav.split")}
             </Button>
           </div>
         </div>

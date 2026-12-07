@@ -8,7 +8,9 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { LanguageProvider, normalizeLang, type Lang } from "@/i18n";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
@@ -134,12 +136,38 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const navigate = useNavigate();
+  // 语言放在 URL 的 ?lang= 上：服务端渲染时就能拿到，分享出去的链接也自带语言。
+  const lang = useRouterState({
+    select: (state) => {
+      try {
+        return normalizeLang(
+          new URL(state.location.href, "http://localhost").searchParams.get("lang"),
+        );
+      } catch {
+        return "zh-Hans" as const;
+      }
+    },
+  });
+  const setLang = useCallback(
+    (next: Lang) => {
+      void navigate({
+        to: "/",
+        search: (prev) => ({ ...prev, lang: next }),
+        replace: true,
+        resetScroll: false,
+      });
+    },
+    [navigate],
+  );
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster position="bottom-center" />
+      <LanguageProvider lang={lang} setLang={setLang}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <Toaster position="bottom-center" />
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
