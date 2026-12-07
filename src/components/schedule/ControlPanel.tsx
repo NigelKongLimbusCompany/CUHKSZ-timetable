@@ -314,6 +314,8 @@ export function ControlPanel({
   ]);
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // 中文输入法组词时 Enter/Esc 是选字键，不能当作加课或清空。
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (!listOpen) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -331,12 +333,18 @@ export function ControlPanel({
       }
       return;
     }
-    if (event.key === "Escape" && query !== "") {
+    if (event.key === "Escape") {
       event.preventDefault();
-      setQuery("");
+      if (query !== "") setQuery("");
       setActiveIndex(-1);
     }
   };
+
+  const activeCode = rows[activeIndex]?.code;
+  useEffect(() => {
+    if (!activeCode) return;
+    document.getElementById(`course-option-${activeCode}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeCode]);
   useEffect(() => {
     setVisibleLimit(LIST_STEP);
   }, [keyword, school, selectedLevel, selectedDays, selectedTimeSlot, onlyAvailableNoConflict]);

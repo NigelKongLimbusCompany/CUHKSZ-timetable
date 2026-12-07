@@ -85,6 +85,33 @@ describe("search keyboard", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it("ignores Enter and Escape while the input method is composing", () => {
+    const onAdd = vi.fn<(code: string) => void>();
+    renderPanel({ onAdd });
+    const input = screen.getByLabelText("搜索课程") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "STA2001" } });
+
+    // 拼音候选上屏：Enter 是选字，不是加课。
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onAdd).not.toHaveBeenCalled();
+
+    // 组词中按 Esc 是取消候选，不能把搜索框清空。
+    fireEvent.keyDown(input, { key: "Escape", isComposing: true });
+    expect(input.value).toBe("STA2001");
+  });
+
+  it("drops the highlight when Escape is pressed without a query", () => {
+    renderPanel();
+    const input = screen.getByLabelText("搜索课程");
+    fireEvent.change(input, { target: { value: "STA2001" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.getByTestId("available-STA2001").getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByTestId("available-STA2001")).toBeNull();
+  });
+
   it("focuses the search box when / is pressed anywhere", () => {
     renderPanel();
     fireEvent.keyDown(window, { key: "/" });
