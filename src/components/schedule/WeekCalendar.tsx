@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { useI18n } from "@/i18n";
+import { useI18n, type MessageKey } from "@/i18n";
 import type { Slot } from "@/lib/schedule/conflicts";
 import { DAYS, DAY_END, DAY_START, dayLabel, formatRange, formatTime } from "@/lib/schedule/time";
 import type { Block } from "@/lib/schedule/types";
@@ -111,7 +111,7 @@ export function WeekCalendar({
             <div />
             {DAYS.map((day) => (
               <div key={day} className="text-center font-display text-sm font-semibold">
-                {dayLabel(day)}
+                {t(`day.${day}` as MessageKey)}
               </div>
             ))}
           </div>

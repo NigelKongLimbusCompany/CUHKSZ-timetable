@@ -704,7 +704,7 @@ export function ControlPanel({
             <p>{t("panel.emptySelected")}</p>
             <Button variant="outline" size="sm" className="mt-3" onClick={onLoadExample}>
               <Sparkles />
-              载入示例课表
+              {t("panel.loadSample")}
             </Button>
           </div>
         ) : (

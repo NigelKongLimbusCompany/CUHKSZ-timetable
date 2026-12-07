@@ -146,6 +146,10 @@ export const ZH_HANS = {
   "progress.statusNotDone": "未修",
   "progress.locate": "定位",
   "progress.locateTitle": "在课表中定位",
+  "panel.mobilePanel": "选课与已选 ({count})",
+  "panel.mobileCalendar": "周课表 ({count})",
+  "footer.disclaimer":
+    "培养方案整理自公开修读办法，课程与开课信息抓取自公开课程目录；部分班别缺少上课时间，互斥与先修关系为手工补充。实际选课与毕业审核请以学校教务系统为准，本页未使用任何学校官方标识。",
 } as const;
 
 export type MessageKey = keyof typeof ZH_HANS;

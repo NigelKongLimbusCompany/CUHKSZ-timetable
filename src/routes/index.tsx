@@ -160,7 +160,7 @@ function Index() {
     () => blocks.map((b) => ({ day: b.day, start: b.start, end: b.end, location: b.location })),
     [blocks],
   );
-  const termLabel = state.term === "FALL" ? "秋季" : "春季";
+  const termLabel = state.term === "FALL" ? t("term.fall") : t("term.spring");
   // 移动端两个面板都保持挂载，只隐藏不激活的那个：切回来时搜索词、筛选和抽屉都还在。
   const panelHidden = isMobile && mobileTab !== "panel";
   const calendarHidden = isMobile && mobileTab !== "calendar";
@@ -481,7 +481,7 @@ function Index() {
                 )}
               >
                 <ListChecks className="size-3.5" />
-                选课与已选 ({state.selections.length})
+                {t("panel.mobilePanel", { count: state.selections.length })}
               </button>
               <button
                 type="button"
@@ -496,7 +496,7 @@ function Index() {
                 )}
               >
                 <CalendarDays className="size-3.5" />
-                周课表 ({blocks.length})
+                {t("panel.mobileCalendar", { count: blocks.length })}
               </button>
             </div>
           </div>

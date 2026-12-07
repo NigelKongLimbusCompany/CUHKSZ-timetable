@@ -150,4 +150,8 @@ export const EN: Record<MessageKey, string> = {
   "progress.statusNotDone": "Not taken",
   "progress.locate": "Locate",
   "progress.locateTitle": "Locate in timetable",
+  "panel.mobilePanel": "Courses ({count})",
+  "panel.mobileCalendar": "Timetable ({count})",
+  "footer.disclaimer":
+    "Study schemes are compiled from published programme requirements; courses come from the public course catalogue. Some sections have no meeting time, and exclusion/prerequisite links are partly hand-curated. Confirm registration and graduation checks with the university. No official university marks are used here.",
 };
