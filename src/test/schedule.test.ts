@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { findConflicts, findExclusions, layoutBlocks, overlaps } from "@/lib/schedule/conflicts";
 import { COURSES } from "@/lib/schedule/courses";
-import { buildCalendar, formatIcsDateTime, nextMonday } from "@/lib/schedule/ics";
+import { buildCalendar, formatIcsDateTime, mondayOfWeek, nextMonday } from "@/lib/schedule/ics";
 import { moveSelection } from "@/lib/schedule/search-nav";
 import { PRESETS } from "@/lib/schedule/palette";
 import {
@@ -526,5 +526,20 @@ describe("calendar export", () => {
   it("advances to the next Monday", () => {
     expect(formatIcsDateTime(nextMonday(new Date(2026, 8, 7)))).toBe("20260914T000000");
     expect(formatIcsDateTime(nextMonday(new Date(2026, 8, 2)))).toBe("20260907T000000");
+  });
+
+  it("snaps the chosen date back to the Monday of its week", () => {
+    // 2026-09-09 是周三，导出要落到 09-07，否则全部课会整体后移两天。
+    expect(formatIcsDateTime(mondayOfWeek(new Date(2026, 8, 9)))).toBe("20260907T000000");
+    expect(formatIcsDateTime(mondayOfWeek(new Date(2026, 8, 7)))).toBe("20260907T000000");
+    // 周日属于上一周。
+    expect(formatIcsDateTime(mondayOfWeek(new Date(2026, 8, 13)))).toBe("20260907T000000");
+  });
+
+  it("clamps the repeat count to a sane range", () => {
+    const many = buildCalendar([block], { startDate: start, weeks: 999 });
+    expect(many).toContain("COUNT=60");
+    const none = buildCalendar([block], { startDate: start, weeks: 0 });
+    expect(none).toContain("COUNT=1");
   });
 });

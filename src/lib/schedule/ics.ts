@@ -26,6 +26,14 @@ export function nextMonday(from: Date = new Date()): Date {
   return date;
 }
 
+/** 该日期所在周的周一；周日归到前一周。 */
+export function mondayOfWeek(from: Date): Date {
+  const date = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const offset = date.getDay() === 0 ? 6 : date.getDay() - 1;
+  date.setDate(date.getDate() - offset);
+  return date;
+}
+
 /** 转成 input[type=date] 需要的本地日期串。 */
 export function toDateInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -100,7 +108,7 @@ function blockTimes(block: Block, start: Date): { start: Date; end: Date } {
 
 /** 把周历上的块导出成可导入日历的 .ics。 */
 export function buildCalendar(blocks: readonly Block[], options: CalendarOptions): string {
-  const weeks = Math.max(1, Math.floor(options.weeks));
+  const weeks = Math.min(60, Math.max(1, Math.floor(options.weeks) || 1));
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -115,7 +123,7 @@ export function buildCalendar(blocks: readonly Block[], options: CalendarOptions
     const { start, end } = blockTimes(block, options.startDate);
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${escapeIcsText(`${block.code}-${block.sectionId}-${block.day}-${block.start}@cuhksz-timetable`)}`,
+      `UID:${escapeIcsText(`${block.key}@cuhksz-timetable`)}`,
       `DTSTAMP:${created}`,
       `DTSTART:${formatIcsDateTime(start)}`,
       `DTEND:${formatIcsDateTime(end)}`,
