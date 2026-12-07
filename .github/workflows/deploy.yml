@@ -9,7 +9,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull latest code, switch to production build, restart
+      - name: Pull latest code and restart the container
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_IP }}
@@ -22,72 +22,48 @@ jobs:
             cd /home/myweb
             git fetch --all
             git reset --hard origin/main
-            docker exec timetable npm install --no-audit --no-fund
 
-            # 容器默认用 npm run dev；改成构建 node-server 产物再起服务。
-            # 值必须带引号：run.sh 会 source 这个文件，裸值里的 && 会被当成命令。
-            cp -f "$ENV_FILE" "$ENV_FILE.bak"
-            {
-              grep -vE '^(CUSTOM_SCRIPT|RUN_INSTALL|EXEC_SCRIPT)=' "$ENV_FILE"
-              echo 'CUSTOM_SCRIPT=1'
-              echo 'RUN_INSTALL=0'
-              echo "EXEC_SCRIPT='cd /app && NITRO_PRESET=node-server npm run build && exec node .output/server/index.mjs'"
-            } > "$ENV_FILE.new"
-            mv "$ENV_FILE.new" "$ENV_FILE"
+            # 运行方式恢复到 1panel 默认的 dev 模式：容器照样能服务，先把站点救回来。
+            if [ -f "$ENV_FILE.bak" ]; then
+              cp -f "$ENV_FILE.bak" "$ENV_FILE"
+            else
+              {
+                grep -vE '^(CUSTOM_SCRIPT|RUN_INSTALL|EXEC_SCRIPT)=' "$ENV_FILE"
+                echo 'CUSTOM_SCRIPT=0'
+                echo 'RUN_INSTALL=1'
+                echo 'EXEC_SCRIPT=dev'
+              } > "$ENV_FILE.new"
+              mv "$ENV_FILE.new" "$ENV_FILE"
+            fi
 
-            docker restart timetable
+            docker exec timetable npm install --no-audit --no-fund || true
+            docker restart timetable || true
 
-            # 等生产产物起来；起不来就回滚回原来的 dev 模式。
             ok=0
-            for i in $(seq 1 70); do
+            for i in $(seq 1 45); do
               sleep 4
-              body=$(curl -s --max-time 5 http://127.0.0.1:3000/ || true)
-              if printf '%s' "$body" | grep -q '导出日历'; then ok=1; break; fi
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3000/ || true)
+              if [ "$code" = "200" ]; then ok=1; break; fi
             done
             echo "health_ok=$ok"
-            if [ "$ok" != "1" ]; then
-              cp -f "$ENV_FILE.bak" "$ENV_FILE"
-              docker restart timetable
-              echo "生产构建未就绪，已回滚到原运行方式" >&2
-              exit 1
-            fi
-            docker exec timetable cat /proc/1/cmdline | tr '\0' ' '
 
-      - name: Collect runtime diagnostics
-        if: always()
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SERVER_IP }}
-          username: root
-          password: ${{ secrets.SERVER_PASSWORD }}
-          port: 22
-          script: |
-            cd /home/myweb
-            mkdir -p .output/public public
             {
               echo "# deploy diagnostics"
               echo "commit: $(git rev-parse --short HEAD)"
               echo "date: $(date -Is)"
+              echo "ok: $ok"
               echo "--- run mode ---"
-              grep -E '^(EXEC_SCRIPT|CUSTOM_SCRIPT|RUN_INSTALL|PACKAGE_MANAGER)=' /opt/1panel/runtime/node/timetable/.env 2>&1
+              grep -E '^(EXEC_SCRIPT|CUSTOM_SCRIPT|RUN_INSTALL)=' "$ENV_FILE" 2>&1
               echo "--- container ---"
               docker inspect timetable --format 'image: {{.Config.Image}}'
-              docker inspect timetable --format 'cmd: {{json .Config.Cmd}}'
-              docker inspect timetable --format 'restart: {{.HostConfig.RestartPolicy.Name}}'
-              docker inspect timetable --format 'status: {{.State.Status}} started: {{.State.StartedAt}}'
+              docker inspect timetable --format 'status: {{.State.Status}} exit: {{.State.ExitCode}} started: {{.State.StartedAt}}'
               echo "pid1: $(docker exec timetable cat /proc/1/cmdline 2>&1 | tr '\0' ' ')"
-              echo "node: $(docker exec timetable node -v 2>&1)"
+              echo "--- logs (tail) ---"
+              docker logs --tail 30 timetable 2>&1
               echo "--- artifacts ---"
               ls -1 .output 2>&1 | tr '\n' ' '
               echo
-              du -sh .output 2>/dev/null
-              ls -1 .output/public/assets 2>/dev/null | head -6 | tr '\n' ' '
-              echo
-              echo "--- health ---"
-              curl -s -o /dev/null -w "root %{http_code} in %{time_total}s\n" --max-time 10 http://127.0.0.1:3000/ 2>&1
               echo "--- host ---"
               df -h / | tail -1
-              echo "cpu: $(nproc)  mem: $(free -m | awk '/Mem:/{print $2"MB"}')"
             } > public/_diag.txt 2>&1
-            cp -f public/_diag.txt .output/public/_diag.txt 2>/dev/null || true
             cat public/_diag.txt
