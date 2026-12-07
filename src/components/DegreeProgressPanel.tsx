@@ -52,11 +52,11 @@ function loadSavedState(): SavedState {
       for (const [key, codes] of Object.entries(parsed.completedByPlan ?? {})) {
         completedByPlan[key] = readCodes(codes);
       }
-      return {
+      return normalizeSavedState({
         majorId: typeof parsed.majorId === "string" ? parsed.majorId : fallback.majorId,
         minorId: typeof parsed.minorId === "string" ? parsed.minorId : fallback.minorId,
         completedByPlan,
-      };
+      });
     }
 
     // 旧格式只有一份全局已修记录，迁移到它当时所属的方案下。
@@ -70,12 +70,19 @@ function loadSavedState(): SavedState {
       const majorId = typeof parsed.majorId === "string" ? parsed.majorId : fallback.majorId;
       const minorId = typeof parsed.minorId === "string" ? parsed.minorId : fallback.minorId;
       const codes = readCodes(parsed.completedCodes);
-      storage.removeItem(LEGACY_STORAGE_KEY);
-      return {
+      const migrated: SavedState = {
         majorId,
         minorId,
         completedByPlan: codes.length > 0 ? { [planKey(majorId, minorId)]: codes } : {},
       };
+      // 先确认 v3 写成功再删 v2，避免写失败时记录两边都没了。
+      try {
+        storage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        storage.removeItem(LEGACY_STORAGE_KEY);
+      } catch {
+        // 写不进去就留着 v2，下次还能再迁一次。
+      }
+      return normalizeSavedState(migrated);
     }
   } catch {
     // ignore storage errors
@@ -110,6 +117,27 @@ function isCompletePlan(plan: ProgramPlan): boolean {
 
 const LISTED_MAJORS = MAJOR_PLANS.filter(isCompletePlan);
 const LISTED_MINORS = MINOR_PLANS.filter(isCompletePlan);
+
+/** 存的方案可能已经被隐藏（骨架方案）：落到首个可选方案，并把旧键的记录并过去。 */
+function normalizeSavedState(saved: SavedState): SavedState {
+  const majorId = LISTED_MAJORS.some((plan) => plan.id === saved.majorId)
+    ? saved.majorId
+    : (LISTED_MAJORS[0]?.id ?? FALLBACK_MAJOR.id);
+  const minorId = LISTED_MINORS.some((plan) => plan.id === saved.minorId)
+    ? saved.minorId
+    : (LISTED_MINORS[0]?.id ?? FALLBACK_MINOR.id);
+  if (majorId === saved.majorId && minorId === saved.minorId) return saved;
+
+  const targetKey = planKey(majorId, minorId);
+  const sourceKey = planKey(saved.majorId, saved.minorId);
+  const completedByPlan = { ...saved.completedByPlan };
+  const source = completedByPlan[sourceKey];
+  delete completedByPlan[sourceKey];
+  if (source && source.length > 0) {
+    completedByPlan[targetKey] = [...new Set([...(completedByPlan[targetKey] ?? []), ...source])];
+  }
+  return { majorId, minorId, completedByPlan };
+}
 
 export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
   plannedCourseCodes = [],
@@ -246,6 +274,9 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
     });
   };
 
+  // 折叠状态按方案隔离：三套主修共用模块 id，切方案不该串。
+  const moduleScope = planKey(state.majorId, state.minorId);
+
   return (
     <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       {/* 专业与副修选择器 */}
@@ -286,15 +317,18 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
           <button
             type="button"
             onClick={() =>
-              setState({
+              setState((prev) => ({
+                ...prev,
                 majorId: DEMO_PROGRESS_PRESET.majorId,
                 minorId: DEMO_PROGRESS_PRESET.minorId,
+                // 只覆盖示例方案自己的记录，其它方案的已修标记保留。
                 completedByPlan: {
+                  ...prev.completedByPlan,
                   [planKey(DEMO_PROGRESS_PRESET.majorId, DEMO_PROGRESS_PRESET.minorId)]: [
                     ...DEMO_PROGRESS_PRESET.completedCodes,
                   ],
                 },
-              })
+              }))
             }
             className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700"
           >
@@ -376,7 +410,7 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
       {/* 分模块进度与课程清单：已修满的模块默认收起（渐进式披露） */}
       <div className="space-y-4">
         {moduleStats.map((mod) => {
-          const open = moduleOpen[mod.id] ?? mod.needCredits > 0;
+          const open = moduleOpen[`${moduleScope}|${mod.id}`] ?? mod.needCredits > 0;
           return (
             <div key={mod.id} className="rounded-lg border border-slate-200 p-4">
               <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
@@ -407,7 +441,9 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
                     type="button"
                     aria-expanded={open}
                     aria-label={`${open ? "收起" : "展開"}${mod.label}`}
-                    onClick={() => setModuleOpen((prev) => ({ ...prev, [mod.id]: !open }))}
+                    onClick={() =>
+                      setModuleOpen((prev) => ({ ...prev, [`${moduleScope}|${mod.id}`]: !open }))
+                    }
                     className="grid size-6 cursor-pointer place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                   >
                     {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}

@@ -96,4 +96,44 @@ describe("completed courses are scoped to their plan", () => {
     expect(screen.getByText(/方案修讀進度：3 \/ 70 學分/)).toBeTruthy();
     expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
   });
+
+  it("keeps the legacy record when the new key cannot be written", () => {
+    window.localStorage.setItem(
+      LEGACY_KEY,
+      JSON.stringify({
+        majorId: "cse-2026",
+        minorId: "none",
+        completedCodes: ["CSC1001"],
+      }),
+    );
+    const setItem = window.localStorage.setItem;
+    window.localStorage.setItem = () => {
+      throw new Error("quota exceeded");
+    };
+    try {
+      render(<DegreeProgressPanel />);
+      expect(window.localStorage.getItem(LEGACY_KEY)).not.toBeNull();
+    } finally {
+      window.localStorage.setItem = setItem;
+    }
+  });
+
+  it("falls back to a listed plan when the stored one is hidden", () => {
+    const hidden = MAJOR_PLANS.find((plan) => plan.placeholder === true)!;
+    const listed = MAJOR_PLANS.filter((plan) => plan.placeholder !== true);
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        majorId: hidden.id,
+        minorId: "none",
+        completedByPlan: { [`${hidden.id}|none`]: ["CSC1001"] },
+      }),
+    );
+
+    render(<DegreeProgressPanel />);
+    const [major] = screen.getAllByRole("combobox") as HTMLSelectElement[];
+    expect(major!.value).toBe(listed[0]!.id);
+    // 旧键的记录不能因为方案被隐藏而清零。
+    expect(screen.getByText(/方案修讀進度：3 \/ 70 學分/)).toBeTruthy();
+  });
 });
