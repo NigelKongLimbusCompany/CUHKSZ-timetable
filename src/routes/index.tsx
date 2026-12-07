@@ -30,7 +30,7 @@ import { WeekCalendar } from "@/components/schedule/WeekCalendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { findConflicts, findExclusions, layoutBlocks } from "@/lib/schedule/conflicts";
-import { buildCalendar, nextMonday, parseDateInput, toDateInputValue } from "@/lib/schedule/ics";
+import { buildCalendar, mondayOfWeek, nextMonday, parseDateInput, toDateInputValue } from "@/lib/schedule/ics";
 import { isUsableMeeting } from "@/lib/schedule/time";
 import { COURSE_BY_CODE } from "@/lib/schedule/catalogue";
 import { COURSES } from "@/lib/schedule/courses";
@@ -63,8 +63,10 @@ type MainView = "schedule" | "progress" | "split";
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): PlanSearch => {
     const result: PlanSearch = {};
+    const t = search["t"];
     const s = search["s"];
     const o = search["o"];
+    if (t === "FALL" || t === "SPRING") result.t = t;
     if (typeof s === "string" && s !== "") result.s = s;
     if (typeof o === "string" && o !== "") result.o = o;
     return result;
@@ -96,7 +98,8 @@ function Index() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportStart, setExportStart] = useState(() => toDateInputValue(nextMonday()));
   const [exportWeeks, setExportWeeks] = useState(16);
-  const isMobile = useIsMobile();
+  // 与 lg: 断点（1024px）对齐：tab 栏在 lg 以下出现，挂载逻辑必须同源。
+  const isMobile = useIsMobile(1024);
   useEffect(() => setReady(true), []);
 
   // 【2 的位置】从 state.selections 提取当前已选课程代码，传给修读进度组件做“本学期拟选”双色预览
@@ -201,7 +204,11 @@ function Index() {
       toast(`${dropped.length} 门课程在${term === "FALL" ? "秋季" : "春季"}没有班别，已移出课表`, {
         description: dropped.join("、"),
         duration: 5000,
-        action: { label: "撤销", onClick: () => setState(previous) },
+        action: {
+          label: "撤销",
+          // 函数式切回旧学期：期间新加的课不会被整份快照覆盖。
+          onClick: () => setState((prev) => switchTerm(prev, previous.term, COURSES).state),
+        },
       });
     }
   };
@@ -229,14 +236,17 @@ function Index() {
   };
 
   const downloadCalendar = () => {
-    const start = parseDateInput(exportStart);
-    if (!start) {
+    const picked = parseDateInput(exportStart);
+    if (!picked) {
       toast("日期格式不对", { description: "请填 YYYY-MM-DD，例如 2026-09-07。" });
       return;
     }
+    // 事件按「周几」偏移，起点必须是周一；用户选到周中时归到那一周的周一。
+    const start = mondayOfWeek(picked);
+    const weeks = Math.min(30, Math.max(1, Math.floor(exportWeeks) || 1));
     const ics = buildCalendar(blocks, {
       startDate: start,
-      weeks: exportWeeks,
+      weeks,
       calendarName: `CUHKSZ 课表 ${termLabel}`,
     });
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
@@ -244,10 +254,16 @@ function Index() {
     const link = document.createElement("a");
     link.href = url;
     link.download = `cuhksz-timetable-${state.term.toLowerCase()}.ics`;
+    link.style.display = "none";
+    // Firefox 需要锚点在文档里才会触发下载，Safari 需要延后 revoke 才能读完 Blob。
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+      link.remove();
+    }, 0);
     toast("已生成日历文件", {
-      description: `${blocks.length} 个时段 · 每周重复 ${exportWeeks} 周`,
+      description: `${blocks.length} 个时段 · 每周重复 ${weeks} 周 · 首周周一起 ${toDateInputValue(start)}`,
     });
   };
 
@@ -270,7 +286,24 @@ function Index() {
     toast(`已清空 ${previous.selections.length} 门课程`, {
       description: "整张课表已移除",
       duration: 5000,
-      action: { label: "撤销", onClick: () => setState(previous) },
+      action: {
+        label: "撤销",
+        // 只把少掉的课补回来，不动清空之后新加的课。
+        onClick: () =>
+          setState((prev) => {
+            const missing = previous.selections.filter(
+              (selection) =>
+                !prev.selections.some((current) => current.code === selection.code) &&
+                COURSE_BY_CODE.get(selection.code)?.terms.includes(prev.term),
+            );
+            if (missing.length === 0) return prev;
+            return {
+              ...prev,
+              selections: [...missing, ...prev.selections],
+              overrides: { ...previous.overrides, ...prev.overrides },
+            };
+          }),
+      },
     });
   };
 
@@ -289,6 +322,8 @@ function Index() {
         onClick: () =>
           setState((prev) => {
             if (prev.selections.some((selection) => selection.code === code)) return prev;
+            // 撤销期间切过学期、或课在新学期不开，就不要把课插回一张不属于它的课表。
+            if (!COURSE_BY_CODE.get(code)?.terms.includes(prev.term)) return prev;
             const selections = [...prev.selections];
             selections.splice(Math.min(index, selections.length), 0, removed);
             return {
