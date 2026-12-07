@@ -35,34 +35,36 @@ jobs:
             {
               echo "# deploy diagnostics"
               echo "commit: $(git rev-parse --short HEAD)"
-              echo "config-cmd: $(docker inspect timetable --format '{{json .Config.Cmd}}')"
-              echo "config-entrypoint: $(docker inspect timetable --format '{{json .Config.Entrypoint}}')"
-              echo "config-image: $(docker inspect timetable --format '{{.Config.Image}}')"
-              echo "config-workdir: $(docker inspect timetable --format '{{.Config.WorkingDir}}')"
-              echo "config-env: $(docker inspect timetable --format '{{json .Config.Env}}')"
-              echo "port-bindings: $(docker inspect timetable --format '{{json .HostConfig.PortBindings}}')"
-              echo "mounts: $(docker inspect timetable --format '{{json .Mounts}}')"
-              echo "restart-policy: $(docker inspect timetable --format '{{.HostConfig.RestartPolicy.Name}}')"
+              echo "--- container ---"
+              docker inspect timetable --format 'image: {{.Config.Image}}'
+              docker inspect timetable --format 'cmd: {{json .Config.Cmd}}'
+              docker inspect timetable --format 'entrypoint: {{json .Config.Entrypoint}}'
+              docker inspect timetable --format 'workdir: {{.Config.WorkingDir}}'
+              docker inspect timetable --format 'ports: {{json .HostConfig.PortBindings}}'
+              docker inspect timetable --format 'restart: {{.HostConfig.RestartPolicy.Name}}'
+              docker inspect timetable --format 'env: {{json .Config.Env}}'
               echo "pid1: $(docker exec timetable cat /proc/1/cmdline 2>&1 | tr '\0' ' ')"
               echo "node: $(docker exec timetable node -v 2>&1)"
               echo "npm: $(docker exec timetable npm -v 2>&1)"
-              echo "output-dir: $(ls -1 .output 2>&1 | tr '\n' ' ')"
-              echo "cpu: $(nproc)  mem: $(free -m | awk '/Mem:/{print $2"MB total"}')"
-              echo "images: $(docker images --format '{{.Repository}}:{{.Tag}}' 2>&1 | head -5 | tr '\n' ' ')"
-            {
               echo "--- run.sh ---"
               cat /opt/1panel/runtime/node/timetable/run.sh 2>&1
               echo "--- env keys ---"
               cut -d= -f1 /opt/1panel/runtime/node/timetable/.env 2>&1
-              echo "--- disk ---"
+              echo "--- host ---"
               df -h / | tail -1
               du -sh /home/myweb 2>/dev/null
+              echo "cpu: $(nproc)  mem: $(free -m | awk '/Mem:/{print $2"MB"}')"
               echo "--- openresty ---"
-              ls /opt/1panel/apps/openresty 2>&1 | head -3
+              ls /opt/1panel/apps/openresty 2>&1 | head -5
               for f in /opt/1panel/apps/openresty/openresty/conf/nginx.conf /opt/1panel/apps/openresty/nginx/conf/nginx.conf; do
-                [ -f "$f" ] && { echo "found $f"; grep -n "gzip" "$f" | head -8; }
+                if [ -f "$f" ]; then
+                  echo "found $f"
+                  grep -n 'gzip' "$f" | head -8
+                fi
               done
-              echo "--- local port ---"
+              echo "--- health ---"
               curl -s -o /dev/null -w "localhost:3000 -> %{http_code}\n" http://127.0.0.1:3000/ 2>&1
-            } >> public/_diag.txt 2>&1            } > public/_diag.txt 2>&1
+              ls -1 .output 2>&1 | tr '\n' ' '
+              echo
+            } > public/_diag.txt 2>&1
             cat public/_diag.txt
