@@ -5,20 +5,29 @@ import { Button } from "@/components/ui/button";
 import type { PlanSearch } from "@/lib/schedule/url-state";
 
 async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 非安全上下文或权限被拒时走下面的兜底。
+    }
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  area.style.fontSize = "16px";
+  document.body.appendChild(area);
   try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
     area.select();
-    const ok = document.execCommand("copy");
+    area.setSelectionRange(0, text.length);
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
     area.remove();
-    return ok;
   }
 }
 
