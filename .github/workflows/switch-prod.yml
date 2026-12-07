@@ -1,0 +1,101 @@
+name: Switch to production build
+
+# 只在推送 prod-switch 分支时执行，不影响 main 的日常部署。
+on:
+  push:
+    branches:
+      - prod-switch
+
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Build on the server, then switch the run mode
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: root
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: 22
+          command_timeout: 25m
+          script: |
+            set -u
+            ENV_FILE=/opt/1panel/runtime/node/timetable/.env
+            cd /home/myweb
+            git fetch --all
+            git reset --hard origin/main
+            docker exec timetable npm install --no-audit --no-fund
+
+            # 先在容器里构建；构建期间 dev server 照常服务，线上不中断。
+            started=$(date +%s)
+            docker exec timetable sh -lc 'cd /app && NITRO_PRESET=node-server npm run build' > /tmp/build.log 2>&1
+            build_status=$?
+            build_seconds=$(( $(date +%s) - started ))
+            echo "build_status=$build_status build_seconds=$build_seconds"
+            tail -20 /tmp/build.log
+
+            if [ "$build_status" != "0" ] || [ ! -f .output/server/index.mjs ]; then
+              {
+                echo "# production switch aborted"
+                echo "build_status=$build_status build_seconds=$build_seconds"
+                echo "--- build log tail ---"
+                tail -60 /tmp/build.log
+              } > public/_diag.txt 2>&1
+              echo "构建失败，保持 dev 模式" >&2
+              exit 1
+            fi
+
+            # 构建产物确认存在，再把运行方式切成生产并用短窗口验证。
+            cp -f "$ENV_FILE" "$ENV_FILE.bak"
+            {
+              grep -vE '^(CUSTOM_SCRIPT|RUN_INSTALL|EXEC_SCRIPT)=' "$ENV_FILE"
+              echo 'CUSTOM_SCRIPT=1'
+              echo 'RUN_INSTALL=0'
+              echo "EXEC_SCRIPT='cd /app && exec node .output/server/index.mjs'"
+            } > "$ENV_FILE.new"
+            mv "$ENV_FILE.new" "$ENV_FILE"
+
+            docker restart timetable
+            ok=0
+            for i in $(seq 1 45); do
+              sleep 3
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3000/ || true)
+              if [ "$code" = "200" ]; then ok=1; break; fi
+            done
+
+            if [ "$ok" != "1" ]; then
+              cp -f "$ENV_FILE.bak" "$ENV_FILE"
+              docker restart timetable
+              {
+                echo "# production switch rolled back"
+                echo "build_ok build_seconds=$build_seconds"
+                echo "--- container logs ---"
+                docker logs --tail 80 timetable 2>&1
+              } > public/_diag.txt 2>&1
+              echo "生产模式起不来，已回滚" >&2
+              exit 1
+            fi
+
+            {
+              echo "# production switch done"
+              echo "build_seconds=$build_seconds"
+              echo "pid1: $(docker exec timetable cat /proc/1/cmdline | tr '\0' ' ')"
+              echo "html_bytes: $(curl -s --max-time 8 http://127.0.0.1:3000/ | wc -c)"
+              echo "assets: $(ls -1 .output/public/assets | head -6 | tr '\n' ' ')"
+            } > public/_diag.txt 2>&1
+            cat public/_diag.txt
+
+      - name: Collect diagnostics
+        if: always()
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: root
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: 22
+          script: |
+            cd /home/myweb
+            mkdir -p .output/public
+            cp -f public/_diag.txt .output/public/_diag.txt 2>/dev/null || true
+            cat public/_diag.txt 2>/dev/null || echo "no diagnostics"
