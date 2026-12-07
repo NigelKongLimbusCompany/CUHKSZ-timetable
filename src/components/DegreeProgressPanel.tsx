@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   DEMO_PROGRESS_PRESET,
@@ -10,14 +11,76 @@ import {
 interface DegreeProgressPanelProps {
   /** 传入当前排课表已加入课表的课程代码列表，用于计算“本学期拟选”预览 */
   plannedCourseCodes?: string[];
+  /** 在课表中定位某门课（仅对已在本学期课表中的课程有意义）。 */
+  onLocateCourse?: ((code: string) => void) | undefined;
 }
 
-const STORAGE_KEY = "cuhksz_timetable_degree_progress_v2";
+const STORAGE_KEY = "cuhksz_timetable_degree_progress_v3";
+const LEGACY_STORAGE_KEY = "cuhksz_timetable_degree_progress_v2";
 
 interface SavedState {
   majorId: string;
   minorId: string;
-  completedCodes: string[];
+  /** 已修记录按方案分开存：换专业不会沿用旧方案的标记。 */
+  completedByPlan: Record<string, string[]>;
+}
+
+const planKey = (majorId: string, minorId: string) => `${majorId}|${minorId}`;
+
+/** 某些运行环境（含 Node 的全局和隐私模式）没有完整 Storage，读写都要兜底。 */
+function getStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readCodes(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((c): c is string => typeof c === "string") : [];
+}
+
+function loadSavedState(): SavedState {
+  const fallback = { majorId: FALLBACK_MAJOR.id, minorId: FALLBACK_MINOR.id };
+  const storage = getStorage();
+  if (!storage) return { ...fallback, completedByPlan: {} };
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SavedState>;
+      const completedByPlan: Record<string, string[]> = {};
+      for (const [key, codes] of Object.entries(parsed.completedByPlan ?? {})) {
+        completedByPlan[key] = readCodes(codes);
+      }
+      return {
+        majorId: typeof parsed.majorId === "string" ? parsed.majorId : fallback.majorId,
+        minorId: typeof parsed.minorId === "string" ? parsed.minorId : fallback.minorId,
+        completedByPlan,
+      };
+    }
+
+    // 旧格式只有一份全局已修记录，迁移到它当时所属的方案下。
+    const legacy = storage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as {
+        majorId?: unknown;
+        minorId?: unknown;
+        completedCodes?: unknown;
+      };
+      const majorId = typeof parsed.majorId === "string" ? parsed.majorId : fallback.majorId;
+      const minorId = typeof parsed.minorId === "string" ? parsed.minorId : fallback.minorId;
+      const codes = readCodes(parsed.completedCodes);
+      storage.removeItem(LEGACY_STORAGE_KEY);
+      return {
+        majorId,
+        minorId,
+        completedByPlan: codes.length > 0 ? { [planKey(majorId, minorId)]: codes } : {},
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { ...fallback, completedByPlan: {} };
 }
 
 const FALLBACK_MAJOR: ProgramPlan = MAJOR_PLANS[0] ?? {
@@ -38,53 +101,50 @@ const FALLBACK_MINOR: ProgramPlan = MINOR_PLANS[0] ?? {
   courses: [],
 };
 
+/** 占位方案（只有 TODO 课程）不进选择器。 */
+function isCompletePlan(plan: ProgramPlan): boolean {
+  return (
+    plan.placeholder !== true && !plan.courses.some((course) => course.code.startsWith("TODO-"))
+  );
+}
+
+const LISTED_MAJORS = MAJOR_PLANS.filter(isCompletePlan);
+const LISTED_MINORS = MINOR_PLANS.filter(isCompletePlan);
+
 export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
   plannedCourseCodes = [],
+  onLocateCourse,
 }) => {
-  const [state, setState] = useState<SavedState>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<SavedState>;
-        return {
-          majorId: typeof parsed.majorId === "string" ? parsed.majorId : FALLBACK_MAJOR.id,
-          minorId: typeof parsed.minorId === "string" ? parsed.minorId : FALLBACK_MINOR.id,
-          completedCodes: Array.isArray(parsed.completedCodes)
-            ? parsed.completedCodes.filter((c): c is string => typeof c === "string")
-            : [],
-        };
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return {
-      majorId: FALLBACK_MAJOR.id,
-      minorId: FALLBACK_MINOR.id,
-      completedCodes: [],
-    };
-  });
+  const [state, setState] = useState<SavedState>(loadSavedState);
+
+  const [moduleOpen, setModuleOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      getStorage()?.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore storage errors
     }
   }, [state]);
 
   const majorPlan: ProgramPlan = useMemo(
-    () => MAJOR_PLANS.find((p) => p.id === state.majorId) ?? FALLBACK_MAJOR,
+    () => LISTED_MAJORS.find((p) => p.id === state.majorId) ?? LISTED_MAJORS[0] ?? FALLBACK_MAJOR,
     [state.majorId],
   );
 
   const minorPlan: ProgramPlan = useMemo(
-    () => MINOR_PLANS.find((p) => p.id === state.minorId) ?? FALLBACK_MINOR,
+    () => LISTED_MINORS.find((p) => p.id === state.minorId) ?? LISTED_MINORS[0] ?? FALLBACK_MINOR,
     [state.minorId],
   );
 
+  const currentCompleted = useMemo(
+    () => state.completedByPlan[planKey(state.majorId, state.minorId)] ?? [],
+    [state.completedByPlan, state.majorId, state.minorId],
+  );
+
   const completedSet = useMemo(
-    () => new Set(state.completedCodes.map((c) => c.trim().toUpperCase())),
-    [state.completedCodes],
+    () => new Set(currentCompleted.map((c) => c.trim().toUpperCase())),
+    [currentCompleted],
   );
 
   const plannedSet = useMemo(() => {
@@ -100,86 +160,89 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
     [majorPlan, minorPlan],
   );
 
-  const summary = useMemo(() => {
-    const completedCredits = activeCourses
-      .filter((c) => completedSet.has(c.code.toUpperCase()))
-      .reduce((sum, c) => sum + c.credits, 0);
+  const { summary, moduleStats } = useMemo(() => {
+    const modules = [...majorPlan.modules, ...minorPlan.modules];
+    const byModule = new Map<string, CourseRequirementItem[]>();
+    const doneByModule = new Map<string, number>();
+    const plannedByModule = new Map<string, number>();
+    let completedCredits = 0;
+    let plannedCredits = 0;
 
-    const plannedCredits = activeCourses
-      .filter((c) => plannedSet.has(c.code.toUpperCase()))
-      .reduce((sum, c) => sum + c.credits, 0);
+    for (const course of activeCourses) {
+      const key = course.code.toUpperCase();
+      const done = completedSet.has(key);
+      const planned = !done && plannedSet.has(key);
+      if (done) completedCredits += course.credits;
+      else if (planned) plannedCredits += course.credits;
+
+      const list = byModule.get(course.category) ?? [];
+      list.push(course);
+      byModule.set(course.category, list);
+      if (done)
+        doneByModule.set(
+          course.category,
+          (doneByModule.get(course.category) ?? 0) + course.credits,
+        );
+      else if (planned)
+        plannedByModule.set(
+          course.category,
+          (plannedByModule.get(course.category) ?? 0) + course.credits,
+        );
+    }
 
     const totalTarget = Math.max(
       1,
       majorPlan.schemeCreditsRequired + minorPlan.schemeCreditsRequired,
     );
     const remainingCredits = Math.max(0, totalTarget - completedCredits);
-    const remainingAfterPlanned = Math.max(
-      0,
-      totalTarget - completedCredits - plannedCredits,
-    );
-    const estimatedRemainingCourses = Math.ceil(remainingCredits / 3);
-
     const completedPct = Math.min(100, (completedCredits / totalTarget) * 100);
-    const plannedPct = Math.min(
-      100 - completedPct,
-      (plannedCredits / totalTarget) * 100,
-    );
 
-    return {
+    const summary = {
       completedCredits,
       plannedCredits,
       totalTarget,
       remainingCredits,
-      remainingAfterPlanned,
-      estimatedRemainingCourses,
+      remainingAfterPlanned: Math.max(0, totalTarget - completedCredits - plannedCredits),
+      estimatedRemainingCourses: Math.ceil(remainingCredits / 3),
       completedPct,
-      plannedPct,
+      plannedPct: Math.min(100 - completedPct, (plannedCredits / totalTarget) * 100),
     };
-  }, [activeCourses, completedSet, plannedSet, majorPlan, minorPlan]);
 
-  const moduleStats = useMemo(() => {
-    const modules = [...majorPlan.modules, ...minorPlan.modules];
-    return modules.map((mod) => {
-      const modCourses = activeCourses.filter((c) => c.category === mod.id);
-      const doneCredits = modCourses
-        .filter((c) => completedSet.has(c.code.toUpperCase()))
-        .reduce((sum, c) => sum + c.credits, 0);
-      const planCredits = modCourses
-        .filter((c) => plannedSet.has(c.code.toUpperCase()))
-        .reduce((sum, c) => sum + c.credits, 0);
-
+    const moduleStats = modules.map((mod) => {
+      const doneCredits = doneByModule.get(mod.id) ?? 0;
+      const planCredits = plannedByModule.get(mod.id) ?? 0;
       const req = Math.max(1, mod.requiredCredits);
       const donePct = Math.min(100, (doneCredits / req) * 100);
-      const planPct = Math.min(100 - donePct, (planCredits / req) * 100);
-
       const needCredits = Math.max(0, mod.requiredCredits - doneCredits);
       const perCourse = mod.estimatedCourseCredits || 3;
-      const needCourses = Math.ceil(needCredits / perCourse);
-
       return {
         ...mod,
         doneCredits,
         planCredits,
         donePct,
-        planPct,
+        planPct: Math.min(100 - donePct, (planCredits / req) * 100),
         needCredits,
-        needCourses,
-        courses: modCourses,
+        needCourses: Math.ceil(needCredits / perCourse),
+        courses: byModule.get(mod.id) ?? [],
       };
     });
+
+    return { summary, moduleStats };
   }, [majorPlan, minorPlan, activeCourses, completedSet, plannedSet]);
 
   const toggleCourseCompleted = (code: string) => {
     const upper = code.trim().toUpperCase();
     setState((prev) => {
-      const exists = prev.completedCodes.some((c) => c.trim().toUpperCase() === upper);
-      return {
-        ...prev,
-        completedCodes: exists
-          ? prev.completedCodes.filter((c) => c.trim().toUpperCase() !== upper)
-          : [...prev.completedCodes, upper],
-      };
+      const key = planKey(prev.majorId, prev.minorId);
+      const codes = prev.completedByPlan[key] ?? [];
+      const exists = codes.some((c) => c.trim().toUpperCase() === upper);
+      const next = exists
+        ? codes.filter((c) => c.trim().toUpperCase() !== upper)
+        : [...codes, upper];
+      const completedByPlan = { ...prev.completedByPlan };
+      if (next.length > 0) completedByPlan[key] = next;
+      else delete completedByPlan[key];
+      return { ...prev, completedByPlan };
     });
   };
 
@@ -191,11 +254,11 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-slate-700">主修方案 Major Programme</span>
             <select
-              value={state.majorId}
+              value={majorPlan.id}
               onChange={(e) => setState((prev) => ({ ...prev, majorId: e.target.value }))}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
             >
-              {MAJOR_PLANS.map((m) => (
+              {LISTED_MAJORS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
@@ -206,11 +269,11 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-slate-700">副修方案 Minor Programme（可選）</span>
             <select
-              value={state.minorId}
+              value={minorPlan.id}
               onChange={(e) => setState((prev) => ({ ...prev, minorId: e.target.value }))}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
             >
-              {MINOR_PLANS.map((m) => (
+              {LISTED_MINORS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
@@ -222,15 +285,35 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setState({ ...DEMO_PROGRESS_PRESET })}
+            onClick={() =>
+              setState({
+                majorId: DEMO_PROGRESS_PRESET.majorId,
+                minorId: DEMO_PROGRESS_PRESET.minorId,
+                completedByPlan: {
+                  [planKey(DEMO_PROGRESS_PRESET.majorId, DEMO_PROGRESS_PRESET.minorId)]: [
+                    ...DEMO_PROGRESS_PRESET.completedCodes,
+                  ],
+                },
+              })
+            }
             className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700"
           >
             一鍵載入示例檔案
           </button>
           <button
             type="button"
-            onClick={() => setState((prev) => ({ ...prev, completedCodes: [] }))}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            onClick={() =>
+              setState((prev) => {
+                const key = planKey(prev.majorId, prev.minorId);
+                if (!prev.completedByPlan[key]) return prev;
+                const completedByPlan = { ...prev.completedByPlan };
+                delete completedByPlan[key];
+                return { ...prev, completedByPlan };
+              })
+            }
+            disabled={currentCompleted.length === 0}
+            title="只清空当前方案的已修记录"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             清空已修記錄
           </button>
@@ -278,96 +361,137 @@ export const DegreeProgressPanel: React.FC<DegreeProgressPanelProps> = ({
           </span>
           <span>加入本學期課表後仍差：{summary.remainingAfterPlanned} 學分</span>
         </div>
+
+        {summary.plannedCredits === 0 && plannedCourseCodes.length > 0 && (
+          <p className="text-[11px] text-slate-500">
+            當前課表沒有本方案列出的課程，所以「本學期擬選」為 0 學分。
+          </p>
+        )}
+
+        <p className="text-[11px] text-slate-500">
+          依所選培養方案估算，只統計方案內列出的課程，並非學校官方學位審核結果。
+        </p>
       </div>
 
-      {/* 分模块进度与课程清单 */}
+      {/* 分模块进度与课程清单：已修满的模块默认收起（渐进式披露） */}
       <div className="space-y-4">
-        {moduleStats.map((mod) => (
-          <div key={mod.id} className="rounded-lg border border-slate-200 p-4">
-            <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">{mod.label}</h3>
-                <p className="text-xs text-slate-500">
-                  已修 {mod.doneCredits} / {mod.requiredCredits} 學分
-                  {mod.planCredits > 0 ? ` · 擬選 +${mod.planCredits} 學分` : ""}
-                </p>
-                {mod.ruleHint && (
-                  <p className="mt-0.5 text-[11px] text-slate-500">規則提示：{mod.ruleHint}</p>
-                )}
-              </div>
+        {moduleStats.map((mod) => {
+          const open = moduleOpen[mod.id] ?? mod.needCredits > 0;
+          return (
+            <div key={mod.id} className="rounded-lg border border-slate-200 p-4">
+              <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-800">{mod.label}</h2>
+                  <p className="text-xs text-slate-500">
+                    已修 {mod.doneCredits} / {mod.requiredCredits} 學分
+                    {mod.planCredits > 0 ? ` · 擬選 +${mod.planCredits} 學分` : ""}
+                  </p>
+                  {mod.ruleHint && (
+                    <p className="mt-0.5 text-[11px] text-slate-500">規則提示：{mod.ruleHint}</p>
+                  )}
+                </div>
 
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                  mod.needCredits === 0
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-amber-50 text-amber-800"
-                }`}
-              >
-                {mod.needCredits === 0
-                  ? "已達學分要求"
-                  : `還差 ${mod.needCredits} 學分（約 ${mod.needCourses} 門課）`}
-              </span>
-            </div>
-
-            <div className="mb-3 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="bg-indigo-600 transition-all duration-300"
-                style={{ width: `${mod.donePct}%` }}
-              />
-              <div
-                className="bg-amber-400 transition-all duration-300"
-                style={{ width: `${mod.planPct}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {mod.courses.map((course) => {
-                const upper = course.code.toUpperCase();
-                const isDone = completedSet.has(upper);
-                const isPlanned = !isDone && plannedSet.has(upper);
-
-                return (
-                  <button
-                    key={course.code}
-                    type="button"
-                    onClick={() => toggleCourseCompleted(course.code)}
-                    className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
-                      isDone
-                        ? "border-indigo-200 bg-indigo-50/70 text-indigo-950"
-                        : isPlanned
-                        ? "border-amber-200 bg-amber-50/70 text-amber-950"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                <div className="flex items-start gap-1.5">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      mod.needCredits === 0
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-800"
                     }`}
                   >
-                    <div className="min-w-0 pr-2">
-                      <div className="font-semibold">
-                        {course.code}{" "}
-                        <span className="font-normal text-slate-600">· {course.credits} 學分</span>
-                      </div>
-                      <div className="truncate text-[11px] text-slate-700">{course.nameZh}</div>
-                      <div className="truncate text-[10px] text-slate-500">
-                        {course.nameEn}
-                        {course.note ? `（${course.note}）` : ""}
-                      </div>
-                    </div>
-
-                    <span
-                      className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
-                        isDone
-                          ? "bg-indigo-600 text-white"
-                          : isPlanned
-                          ? "bg-amber-400 text-slate-950"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {isDone ? "已修" : isPlanned ? "擬選" : "未修"}
-                    </span>
+                    {mod.needCredits === 0
+                      ? "已達學分要求"
+                      : `還差 ${mod.needCredits} 學分（約 ${mod.needCourses} 門課）`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-label={`${open ? "收起" : "展開"}${mod.label}`}
+                    onClick={() => setModuleOpen((prev) => ({ ...prev, [mod.id]: !open }))}
+                    className="grid size-6 cursor-pointer place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                   </button>
-                );
-              })}
+                </div>
+              </div>
+
+              <div className="mb-3 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="bg-indigo-600 transition-all duration-300"
+                  style={{ width: `${mod.donePct}%` }}
+                />
+                <div
+                  className="bg-amber-400 transition-all duration-300"
+                  style={{ width: `${mod.planPct}%` }}
+                />
+              </div>
+
+              {open && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {mod.courses.map((course) => {
+                    const upper = course.code.toUpperCase();
+                    const isDone = completedSet.has(upper);
+                    const isPlanned = !isDone && plannedSet.has(upper);
+
+                    return (
+                      <div key={course.code} className="flex items-stretch gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleCourseCompleted(course.code)}
+                          className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
+                            isDone
+                              ? "border-indigo-200 bg-indigo-50/70 text-indigo-950"
+                              : isPlanned
+                                ? "border-amber-200 bg-amber-50/70 text-amber-950"
+                                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="font-semibold">
+                              {course.code}{" "}
+                              <span className="font-normal text-slate-600">
+                                · {course.credits} 學分
+                              </span>
+                            </div>
+                            <div className="truncate text-[11px] text-slate-700">
+                              {course.nameZh}
+                            </div>
+                            <div className="truncate text-[10px] text-slate-500">
+                              {course.nameEn}
+                              {course.note ? `（${course.note}）` : ""}
+                            </div>
+                          </div>
+
+                          <span
+                            className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
+                              isDone
+                                ? "bg-indigo-600 text-white"
+                                : isPlanned
+                                  ? "bg-amber-400 text-slate-950"
+                                  : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {isDone ? "已修" : isPlanned ? "擬選" : "未修"}
+                          </span>
+                        </button>
+                        {isPlanned && onLocateCourse && (
+                          <button
+                            type="button"
+                            onClick={() => onLocateCourse(course.code)}
+                            title="在课表中定位"
+                            className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-[11px] text-slate-600 transition hover:bg-slate-50"
+                          >
+                            定位
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
