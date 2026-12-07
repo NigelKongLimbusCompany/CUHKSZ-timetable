@@ -152,7 +152,13 @@ describe("conflict banner counting", () => {
     bg: "#000000",
     fg: "#ffffff",
   };
-  const other: Block = { ...base, key: "B:L1:0", code: "BBBB2002", sectionId: "L1", label: "LEC 01" };
+  const other: Block = {
+    ...base,
+    key: "B:L1:0",
+    code: "BBBB2002",
+    sectionId: "L1",
+    label: "LEC 01",
+  };
 
   it("counts merged rows, not raw overlaps", () => {
     render(

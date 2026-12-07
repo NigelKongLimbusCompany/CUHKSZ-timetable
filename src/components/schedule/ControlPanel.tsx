@@ -181,12 +181,43 @@ export function ControlPanel({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [courses]);
   const selectedCodeList = useMemo(() => state.selections.map((s) => s.code), [state.selections]);
+  // 配色不影响「能不能排进来」：把拟合依赖收窄到班别选择与自定义时段。
+  // 否则拖动配色选择器时，每一帧都会对全目录重跑贪心排班。
+  const fitSignature = useMemo(
+    () =>
+      state.selections
+        .map(
+          (selection) =>
+            `${selection.code}:${Object.entries(selection.picks)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([type, id]) => `${type}=${id ?? ""}`)
+              .join("/")}`,
+        )
+        .join("|"),
+    [state.selections],
+  );
+  const fitPlan = useMemo(
+    () => ({
+      term: state.term,
+      selections: state.selections.map((selection) => ({
+        code: selection.code,
+        picks: selection.picks,
+        // 排班不读配色；留空串只是为了满足 Selection 的类型。
+        bg: "",
+        fg: "",
+      })),
+      overrides: state.overrides,
+    }),
+    // fitSignature 就是 selections 的语义内容（配色除外），换色不该重新排班。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fitSignature, state.term, state.overrides],
+  );
   // 切到另一个学期会移出几门课；只看选课，改配色/时间段不需要重算。
   const termSwitchCost = useMemo(() => {
-    const plan = { term: state.term, selections: state.selections, overrides: {} };
+    const plan = { term: state.term, selections: fitPlan.selections, overrides: {} };
     const count = (term: Term) => switchTerm(plan, term, allCourses).dropped.length;
     return { FALL: count("FALL"), SPRING: count("SPRING") } as Record<Term, number>;
-  }, [state.term, state.selections, allCourses]);
+  }, [state.term, fitPlan, allCourses]);
   const selectedCodes = useMemo(() => new Set(selectedCodeList), [selectedCodeList]);
 
   // 与已选课程互为互斥的课程代码（任一方列出即算）。
@@ -209,16 +240,16 @@ export function ControlPanel({
     (course: Course): { status: FitStatus; picks: Partial<Record<SectionType, string>> | null } => {
       if (selectedCodes.has(course.code)) return { status: "selected", picks: null };
       if (excludedBySelection.has(course.code)) return { status: "excluded", picks: null };
-      const picks = fittingPicks(state, course, occupiedMeetings, state.term);
+      const picks = fittingPicks(fitPlan, course, occupiedMeetings, fitPlan.term);
       if (picks) return { status: "fit", picks };
       const anyUsable = course.sections.some(
         (section) =>
-          section.term === state.term &&
-          getMeetings(state, course, section.id).some(isUsableMeeting),
+          section.term === fitPlan.term &&
+          getMeetings(fitPlan, course, section.id).some(isUsableMeeting),
       );
       return { status: anyUsable ? "clash" : "no-time", picks: null };
     },
-    [selectedCodes, excludedBySelection, state, occupiedMeetings],
+    [selectedCodes, excludedBySelection, fitPlan, occupiedMeetings],
   );
 
   // 统计高级筛选抽屉里当前激活的条件数量（用于在折叠态展示角标）
@@ -272,7 +303,7 @@ export function ControlPanel({
     if (selectedDays.length === 0 && selectedTimeSlot === "ALL") return baseFiltered;
     return baseFiltered.filter((c) =>
       c.sections.some((sec) =>
-        getMeetings(state, c, sec.id).some((m) => {
+        getMeetings(fitPlan, c, sec.id).some((m) => {
           const matchDay = selectedDays.length === 0 || selectedDays.includes(m.day);
           const matchSlot =
             !activeSlotConfig ||
@@ -282,7 +313,7 @@ export function ControlPanel({
         }),
       ),
     );
-  }, [baseFiltered, selectedDays, selectedTimeSlot, activeSlotConfig, state]);
+  }, [baseFiltered, selectedDays, selectedTimeSlot, activeSlotConfig, fitPlan]);
 
   const filtered = useMemo(
     () =>
