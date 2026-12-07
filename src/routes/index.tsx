@@ -502,7 +502,7 @@ function Index() {
               下载 .ics
             </Button>
             <p className="pb-1 text-xs text-muted-foreground">
-              按周重复；导入手机日历后会出现在每周对应时段。
+              首周日期默认下周一，导出后按周重复；导入手机日历会落在每周对应时段。
             </p>
           </div>
         </div>
@@ -549,7 +549,9 @@ function Index() {
                     const old = previous.selections.find((item) => item.code === selection.code);
                     return old ? { ...selection, bg: old.bg, fg: old.fg } : selection;
                   });
-                  setState({ ...next, selections });
+                  startTransition(() => setState({ ...next, selections }));
+                  // 手机上载入示例后直接切到课表，省一次手动切标签。
+                  if (isMobile) setMobileTab("calendar");
                   toast("已载入示例课表", {
                     description: `${selections.length} 门课程，含一处时间冲突`,
                     duration: 5000,

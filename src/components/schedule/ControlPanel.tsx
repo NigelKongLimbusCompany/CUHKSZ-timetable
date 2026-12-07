@@ -435,9 +435,20 @@ export function ControlPanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
-            className="pl-8"
+            className={cn("pl-8", query === "" && "pr-9")}
           />
+          {query === "" && (
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:block">
+              /
+            </kbd>
+          )}
         </div>
+        <p className="text-[11px] text-muted-foreground">
+          按 <span className="font-medium text-foreground">/</span> 聚焦搜索 ·
+          <span className="font-medium text-foreground"> ↑↓ </span>选择 ·
+          <span className="font-medium text-foreground"> Enter </span>加入 ·
+          <span className="font-medium text-foreground"> Esc </span>收起
+        </p>
 
         {/* 第一层：高频快捷开关 + 渐进式高级筛选触发器 */}
         <div className="flex flex-wrap items-center justify-between gap-2">

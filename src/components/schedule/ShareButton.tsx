@@ -59,7 +59,9 @@ export function ShareButton({ search }: { search: PlanSearch }) {
         ? "已复制"
         : status === "failed"
           ? "复制失败，请复制地址栏"
-          : "复制当前课表链接"}
+          : hasPlan
+            ? "复制当前课表链接"
+            : "先加一门课再分享"}
     </Button>
   );
 }

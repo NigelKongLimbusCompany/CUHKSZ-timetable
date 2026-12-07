@@ -18,7 +18,7 @@ export function ConflictBanner({
     <div className="mx-auto grid w-full max-w-[1500px] gap-2 px-4 pt-4">
       {conflicts.length > 0 && (
         <div
-          role="alert"
+          role="status"
           data-testid="conflict-banner"
           className="animate-in fade-in slide-in-from-top-2 rounded-lg border-2 border-conflict motion-reduce:animate-none bg-conflict-soft px-4 py-3 text-conflict-foreground"
         >
