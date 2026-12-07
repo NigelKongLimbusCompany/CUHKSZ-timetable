@@ -24,9 +24,11 @@ async function copyText(text: string): Promise<boolean> {
 
 export function ShareButton({ search }: { search: PlanSearch }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const hasPlan = Boolean(search.s);
 
   const copy = async () => {
     const params = new URLSearchParams();
+    if (search.t) params.set("t", search.t);
     if (search.s) params.set("s", search.s);
     if (search.o) params.set("o", search.o);
     const query = params.toString();
@@ -36,7 +38,13 @@ export function ShareButton({ search }: { search: PlanSearch }) {
   };
 
   return (
-    <Button onClick={() => void copy()} size="sm" aria-live="polite">
+    <Button
+      onClick={() => void copy()}
+      size="sm"
+      aria-live="polite"
+      disabled={!hasPlan}
+      title={hasPlan ? "复制后可分享给同学" : "课表为空，先加一门课"}
+    >
       {status === "copied" ? <Check /> : <Link2 />}
       {status === "copied"
         ? "已复制"

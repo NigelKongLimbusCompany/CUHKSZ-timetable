@@ -1,19 +1,16 @@
 import { AlertTriangle, Info } from "lucide-react";
 
-import type { Conflict, ExclusionPair } from "@/lib/schedule/conflicts";
+import { groupConflicts, type Conflict, type ExclusionPair } from "@/lib/schedule/conflicts";
 import { dayLabel, formatRange } from "@/lib/schedule/time";
-import type { Block } from "@/lib/schedule/types";
-
-function describe(block: Block) {
-  return `${block.code} ${block.label}（${formatRange(block.start, block.end)}）`;
-}
 
 export function ConflictBanner({
   conflicts,
   exclusions,
+  onSelect,
 }: {
   conflicts: Conflict[];
   exclusions: ExclusionPair[];
+  onSelect?: ((code: string) => void) | undefined;
 }) {
   if (conflicts.length === 0 && exclusions.length === 0) return null;
   return (
@@ -22,19 +19,25 @@ export function ConflictBanner({
         <div
           role="alert"
           data-testid="conflict-banner"
-          className="animate-in fade-in slide-in-from-top-2 rounded-lg border-2 border-conflict bg-conflict-soft px-4 py-3 text-conflict-foreground"
+          className="animate-in fade-in slide-in-from-top-2 rounded-lg border-2 border-conflict motion-reduce:animate-none bg-conflict-soft px-4 py-3 text-conflict-foreground"
         >
           <p className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="size-4 shrink-0" />
             发现 {conflicts.length} 处时间冲突
           </p>
           <ul className="mt-1.5 grid gap-1 text-sm">
-            {conflicts.map((c) => (
-              <li key={`${c.a.key}|${c.b.key}`} className="tabular-nums">
-                <span className="font-semibold">
-                  {dayLabel(c.day)} {formatRange(c.start, c.end)}
-                </span>
-                ：{describe(c.a)} 与 {describe(c.b)} 重叠
+            {groupConflicts(conflicts).map((group) => (
+              <li key={`${group.a.code}-${group.b.code}-${group.start}-${group.end}`}>
+                <button
+                  type="button"
+                  onClick={() => onSelect?.(group.a.code)}
+                  className="cursor-pointer text-left underline-offset-2 hover:underline"
+                >
+                  <span className="font-semibold tabular-nums">
+                    {group.days.map(dayLabel).join("/")} {formatRange(group.start, group.end)}
+                  </span>
+                  ：{group.a.code} {group.a.label} 与 {group.b.code} {group.b.label} 重叠
+                </button>
               </li>
             ))}
           </ul>
@@ -44,7 +47,7 @@ export function ConflictBanner({
         <div
           role="status"
           data-testid="exclusion-banner"
-          className="animate-in fade-in slide-in-from-top-2 rounded-lg border border-caution bg-caution-soft px-4 py-3 text-caution-foreground"
+          className="animate-in fade-in slide-in-from-top-2 rounded-lg border border-caution motion-reduce:animate-none bg-caution-soft px-4 py-3 text-caution-foreground"
         >
           <p className="flex items-center gap-2 font-semibold">
             <Info className="size-4 shrink-0" />
