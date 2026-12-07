@@ -97,6 +97,7 @@ export function WeekCalendar({
         )}
       </div>
 
+      <p className="px-3 text-[11px] text-muted-foreground sm:hidden">左右滑动查看完整一周</p>
       <div className="overflow-x-auto">
         <div className="min-w-[680px] px-2 pb-4 pt-2">
           <div className={cn(COLUMNS, "border-b border-border pb-2")}>

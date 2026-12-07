@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays, Columns2, GraduationCap, ListChecks } from "lucide-react";
+import { CalendarDays, Columns2, GraduationCap, ListChecks, Trash2 } from "lucide-react";
 import { lazy, startTransition, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -386,8 +386,12 @@ function Index() {
               size="sm"
               disabled={state.selections.length === 0}
               onClick={clearTimetable}
+              aria-label="清空课表"
+              title="清空课表"
+              className="gap-1.5"
             >
-              清空课表
+              <Trash2 className="size-3.5" />
+              <span className="hidden sm:inline">清空课表</span>
             </Button>
           </div>
         </div>
@@ -475,7 +479,7 @@ function Index() {
         )}
       </header>
 
-      {exportOpen && (
+      {exportOpen && mainView === "schedule" && (
         <div className="mx-auto w-full max-w-[1500px] px-3.5 sm:px-4">
           <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
             <label className="grid gap-1">

@@ -45,15 +45,15 @@ describe("completed courses are scoped to their plan", () => {
     );
 
     render(<DegreeProgressPanel />);
-    expect(screen.getByText(/方案修讀進度：3 \/ 70 學分/)).toBeTruthy();
+    expect(screen.getByText(/方案修读进度：3 \/ 70 学分/)).toBeTruthy();
 
     const [major] = screen.getAllByRole("combobox") as HTMLSelectElement[];
 
     fireEvent.change(major!, { target: { value: "econ-biz-2026" } });
-    expect(screen.getByText(/方案修讀進度：0 \//)).toBeTruthy();
+    expect(screen.getByText(/方案修读进度：0 \//)).toBeTruthy();
 
     fireEvent.change(major!, { target: { value: "cse-2026" } });
-    expect(screen.getByText(/方案修讀進度：3 \/ 70 學分/)).toBeTruthy();
+    expect(screen.getByText(/方案修读进度：3 \/ 70 学分/)).toBeTruthy();
   });
 
   it("caps the progress bar when completed credits exceed the target", () => {
@@ -69,7 +69,7 @@ describe("completed courses are scoped to their plan", () => {
 
     const totalCredits = cse.courses.reduce((sum, course) => sum + course.credits, 0);
     const { container } = render(<DegreeProgressPanel />);
-    expect(screen.getByText(new RegExp(`方案修讀進度：${totalCredits} / 70`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`方案修读进度：${totalCredits} / 70`))).toBeTruthy();
 
     const doneBar = container.querySelector(".bg-indigo-600[style]");
     expect(doneBar?.getAttribute("style") ?? "").toContain("width: 100%");
@@ -78,7 +78,7 @@ describe("completed courses are scoped to their plan", () => {
   it("falls back to defaults when the stored value is corrupt", () => {
     window.localStorage.setItem(STORAGE_KEY, "{not json");
     render(<DegreeProgressPanel />);
-    expect(screen.getByText(/方案修讀進度：0 \//)).toBeTruthy();
+    expect(screen.getByText(/方案修读进度：0 \//)).toBeTruthy();
   });
 
   it("migrates the old single list into the plan it belonged to", () => {
@@ -93,7 +93,7 @@ describe("completed courses are scoped to their plan", () => {
 
     render(<DegreeProgressPanel />);
 
-    expect(screen.getByText(/方案修讀進度：3 \/ 70 學分/)).toBeTruthy();
+    expect(screen.getByText(/方案修读进度：3 \/ 70 学分/)).toBeTruthy();
     expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
   });
 
@@ -134,6 +134,6 @@ describe("completed courses are scoped to their plan", () => {
     const [major] = screen.getAllByRole("combobox") as HTMLSelectElement[];
     expect(major!.value).toBe(listed[0]!.id);
     // 旧键的记录不能因为方案被隐藏而清零。
-    expect(screen.getByText(/方案修讀進度：3 \/ 70 學分/)).toBeTruthy();
+    expect(screen.getByText(/方案修读进度：3 \/ 70 学分/)).toBeTruthy();
   });
 });
