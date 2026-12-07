@@ -218,15 +218,21 @@ function Index() {
       setState((prev) => (prev === previous ? next : switchTerm(prev, term, COURSES).state));
     });
     if (dropped.length > 0) {
-      toast(`${dropped.length} 门课程在${term === "FALL" ? "秋季" : "春季"}没有班别，已移出课表`, {
-        description: dropped.join("、"),
-        duration: 5000,
-        action: {
-          label: "撤销",
-          // 函数式切回旧学期：期间新加的课不会被整份快照覆盖。
-          onClick: () => setState((prev) => switchTerm(prev, previous.term, COURSES).state),
+      toast(
+        t("toast.dropped", {
+          count: dropped.length,
+          term: term === "FALL" ? t("term.fall") : t("term.spring"),
+        }),
+        {
+          description: dropped.join(" / "),
+          duration: 5000,
+          action: {
+            label: "撤销",
+            // 函数式切回旧学期：期间新加的课不会被整份快照覆盖。
+            onClick: () => setState((prev) => switchTerm(prev, previous.term, COURSES).state),
+          },
         },
-      });
+      );
     }
   };
 
@@ -245,8 +251,8 @@ function Index() {
       picks.some((id) => getMeetings(next, course, id).some(isUsableMeeting));
     focusCourse(code);
     if (!hasTime) {
-      toast(`${code} 没有可用的上课时间`, {
-        description: "课表上不会显示它；可在卡片里的「编辑时间段」补上。",
+      toast(t("toast.noTime", { code }), {
+        description: t("toast.noTimeHint"),
         duration: 5000,
       });
     }
@@ -255,7 +261,7 @@ function Index() {
   const downloadCalendar = () => {
     const picked = parseDateInput(exportStart);
     if (!picked) {
-      toast("日期格式不对", { description: "请填 YYYY-MM-DD，例如 2026-09-07。" });
+      toast(t("export.badDate"), { description: t("export.badDateHint") });
       return;
     }
     // 事件按「周几」偏移，起点必须是周一；用户选到周中时归到那一周的周一。
@@ -279,8 +285,12 @@ function Index() {
       URL.revokeObjectURL(url);
       link.remove();
     }, 0);
-    toast("已生成日历文件", {
-      description: `${blocks.length} 个时段 · 每周重复 ${weeks} 周 · 首周周一起 ${toDateInputValue(start)}`,
+    toast(t("export.ready"), {
+      description: t("toast.exportDesc", {
+        slots: blocks.length,
+        weeks,
+        date: toDateInputValue(start),
+      }),
     });
   };
 
@@ -300,8 +310,8 @@ function Index() {
     if (previous.selections.length === 0) return;
     setState(emptyPlan(state.term));
     focusCardAfterRemove(undefined);
-    toast(`已清空 ${previous.selections.length} 门课程`, {
-      description: "整张课表已移除",
+    toast(t("toast.cleared", { count: previous.selections.length }), {
+      description: t("toast.clearedDesc"),
       duration: 5000,
       action: {
         label: "撤销",
@@ -332,7 +342,7 @@ function Index() {
     const nextSelection = state.selections[index + 1] ?? state.selections[index - 1];
     setState((prev) => removeCourse(prev, code));
     focusCardAfterRemove(nextSelection?.code);
-    toast(`已移除 ${code}`, {
+    toast(t("toast.removed", { code }), {
       duration: 5000,
       action: {
         label: "撤销",
@@ -570,8 +580,8 @@ function Index() {
                   startTransition(() => setState({ ...next, selections }));
                   // 手机上载入示例后直接切到课表，省一次手动切标签。
                   if (isMobile) setMobileTab("calendar");
-                  toast("已载入示例课表", {
-                    description: `${selections.length} 门课程，含一处时间冲突`,
+                  toast(t("panel.sampleLoaded"), {
+                    description: t("toast.sampleDesc", { count: selections.length }),
                     duration: 5000,
                     action: {
                       label: "撤销",

@@ -106,6 +106,23 @@ export const ZH_HANS = {
   "term.drop": "移出 {n}",
   "panel.filters": "筛选",
   "panel.total": "共 {count} 门课程",
+  "card.quota": "名额",
+  "card.prereq": "先修",
+  "card.excl": "互斥",
+  "card.note": "备注",
+  "card.colors": "配色",
+  "card.colorsClose": "收起配色",
+  "card.editTimes": "编辑时间段",
+  "card.editTimesClose": "收起时间段编辑",
+  "card.customTime": "自定义时间段",
+  "toast.dropped": "{count} 门课程在{term}没有班别，已移出课表",
+  "toast.noTime": "{code} 没有可用的上课时间",
+  "toast.noTimeHint": "课表上不会显示它；可在卡片里的「编辑时间段」补上。",
+  "toast.exportDesc": "{slots} 个时段 · 每周重复 {weeks} 周 · 首周周一起 {date}",
+  "toast.cleared": "已清空 {count} 门课程",
+  "toast.clearedDesc": "整张课表已移除",
+  "toast.removed": "已移除 {code}",
+  "toast.sampleDesc": "{count} 门课程，含一处时间冲突",
 } as const;
 
 export type MessageKey = keyof typeof ZH_HANS;

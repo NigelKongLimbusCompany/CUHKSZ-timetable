@@ -1,6 +1,7 @@
 import { CalendarClock, Palette, X } from "lucide-react";
 import { useState } from "react";
 
+import { useI18n } from "@/i18n";
 import { getMeetings, isOverridden, pickedSections } from "@/lib/schedule/state";
 import { isUsableMeeting } from "@/lib/schedule/time";
 import { summarizeMeetings } from "@/lib/schedule/time";
@@ -46,6 +47,7 @@ export function SelectedCourseCard({
   onRemove,
 }: SelectedCourseCardProps) {
   const [editing, setEditing] = useState(false);
+  const { t } = useI18n();
   const [showColors, setShowColors] = useState(false);
 
   const picked = pickedSections(course, selection, state.term).map(({ type, section }) => ({
@@ -119,7 +121,7 @@ export function SelectedCourseCard({
             >
               {ofType.map((section) => (
                 <option key={section.id} value={section.id}>
-                  {section.term === "FALL" ? "秋季" : "春季"} · {section.label} ·{" "}
+                  {section.term === "FALL" ? t("term.fall") : t("term.spring")} · {section.label} ·{" "}
                   {summarizeMeetings(getMeetings(state, course, section.id))} · {section.instructor}
                 </option>
               ))}
@@ -129,17 +131,17 @@ export function SelectedCourseCard({
       </div>
 
       <dl className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-        <dt className="text-muted-foreground">名额</dt>
+        <dt className="text-muted-foreground">{t("card.quota")}</dt>
         <dd className="tabular-nums">{course.quota}</dd>
         {course.prerequisites.length > 0 && (
           <>
-            <dt className="text-muted-foreground">先修</dt>
+            <dt className="text-muted-foreground">{t("card.prereq")}</dt>
             <dd>{course.prerequisites.join("、")}</dd>
           </>
         )}
         {course.exclusions.length > 0 && (
           <>
-            <dt className="text-muted-foreground">互斥</dt>
+            <dt className="text-muted-foreground">{t("card.excl")}</dt>
             <dd className={cn(hasExclusion && "font-semibold text-caution-foreground")}>
               {course.exclusions.join("、")}
             </dd>
@@ -147,7 +149,7 @@ export function SelectedCourseCard({
         )}
         {course.note && (
           <>
-            <dt className="text-muted-foreground">备注</dt>
+            <dt className="text-muted-foreground">{t("card.note")}</dt>
             <dd>{course.note}</dd>
           </>
         )}
@@ -167,7 +169,7 @@ export function SelectedCourseCard({
           className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-primary hover:underline"
         >
           <Palette className="size-3.5" />
-          {showColors ? "收起配色" : "配色"}
+          {showColors ? t("card.colorsClose") : t("card.colors")}
           <span
             aria-hidden
             className="size-3 rounded-sm border border-foreground/20"
@@ -181,7 +183,7 @@ export function SelectedCourseCard({
           className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-primary hover:underline"
         >
           <CalendarClock className="size-3.5" />
-          {editing ? "收起时间段编辑" : "编辑时间段"}
+          {editing ? t("card.editTimesClose") : t("card.editTimes")}
         </button>
       </div>
 
@@ -207,7 +209,7 @@ export function SelectedCourseCard({
             ))}
             <SectionEditor
               name={`${course.code} 自定义`}
-              title="自定义时间段"
+              title={t("card.customTime")}
               meetings={state.overrides[course.code]?.[CUSTOM_SECTION_ID] ?? []}
               overridden={false}
               onChange={(meetings) => onMeetings(CUSTOM_SECTION_ID, meetings)}
