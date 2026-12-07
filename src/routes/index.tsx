@@ -24,10 +24,11 @@ import type { PlanState } from "@/lib/schedule/types";
 import { decodeState, encodeState, type PlanSearch } from "@/lib/schedule/url-state";
 import { cn } from "@/lib/utils";
 
-const CREDIT = "2026 AI Vibe Coding 大赛";
+const CREDIT =
+  "2026 AI Vibe Coding 大赛 · 主办单位｜香港中文大学（深圳）人文社科学院跨文化交流学科部";
 const TITLE = "选课试排器｜课表试排与冲突检测";
 const DESCRIPTION =
-  "基于真实课程数据试排课表、检测冲突、用链接分享，实际开课与时间请以教务系统为准。";
+  "基于真实课程数据试排课表、检测冲突、用链接分享，实际开课与时间请以教务系统为准。\n主办单位｜香港中文大学（深圳）人文社科学院跨文化交流学科部\n2026 AI Vibe Coding Competition · Presented by the Division of Intercultural Communication, School of Humanities and Social Science, The Chinese University of Hong Kong, Shenzhen";
 
 type MainView = "schedule" | "progress" | "split";
 
@@ -296,7 +297,7 @@ function Index() {
         <div className="mx-auto w-full max-w-[1500px] px-3.5 py-4 text-sm sm:px-4">
           <p className="font-display font-semibold">{CREDIT}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            课程代码与名称仅作参考，班别时间、教室与教师均为模拟数据，请以学校教务系统为准。本页未使用任何学校官方标识。
+            培养方案与部分课程信息整理自公开修读办法，排课时间与教室为演示数据，实际选课与毕业审核请以学校教务系统为准。本页未使用任何学校官方标识。
           </p>
         </div>
       </footer>
