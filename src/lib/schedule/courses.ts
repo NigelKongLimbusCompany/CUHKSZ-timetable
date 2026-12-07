@@ -10,8 +10,8 @@ function m(day: number, start: string, end: string, location: string): Meeting {
  * Built-in test data. Course codes and names follow real courses; every section time,
  * room and instructor is made up.
  */
-// 自動生成的真實課程數據
-// 自動生成的真實課程數據
+// 自动生成的真实课程数据
+// 自动生成的真实课程数据
 export const COURSES: readonly Course[] = [
   {
     code: "ACT2111",
@@ -2740,7 +2740,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6005",
-    name: "隨機過程",
+    name: "随机過程",
     credits: 3,
     language: "English",
     quota: 90,
@@ -2763,7 +2763,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6010",
-    name: "優化理論與算法",
+    name: "優化理论与算法",
     credits: 3,
     language: "English",
     quota: 110,
@@ -2786,7 +2786,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6020",
-    name: "信息論",
+    name: "信息论",
     credits: 3,
     language: "English",
     quota: 110,
@@ -2809,7 +2809,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6038",
-    name: "CMOS 數字集成電路設計",
+    name: "CMOS 数字集成電路设计",
     credits: 3,
     language: "English",
     quota: 120,
@@ -2840,7 +2840,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6040",
-    name: "機器智能及應用",
+    name: "机器智能及应用",
     credits: 3,
     language: "English",
     quota: 70,
@@ -2886,7 +2886,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6107",
-    name: "機器人與智能系統",
+    name: "机器人与智能系统",
     credits: 3,
     language: "English",
     quota: 60,
@@ -2909,7 +2909,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6115",
-    name: "能源系統高級專題",
+    name: "能源系统高级专题",
     credits: 3,
     language: "English",
     quota: 30,
@@ -2932,7 +2932,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6126",
-    name: "計算机与通信系統性能分析",
+    name: "计算机与通信系统性能分析",
     credits: 3,
     language: "English",
     quota: 40,
@@ -2955,7 +2955,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6134",
-    name: "射頻電路與系統",
+    name: "射頻電路与系统",
     credits: 3,
     language: "English",
     quota: 60,
@@ -3001,7 +3001,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6211A",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -3032,7 +3032,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6211G",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -3063,7 +3063,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6231",
-    name: "科研講座",
+    name: "科研讲座",
     credits: 3,
     language: "English",
     quota: 999,
@@ -3720,7 +3720,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CSC6032",
-    name: "高等操作系統",
+    name: "高等操作系统",
     credits: 3,
     language: "English",
     quota: 75,
@@ -6316,7 +6316,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "ENE6002",
-    name: "智能電網",
+    name: "智能電网",
     credits: 3,
     language: "English",
     quota: 40,
@@ -6347,7 +6347,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "ENE6015",
-    name: "人工智能在能源系統中的應用",
+    name: "人工智能在能源系统中的应用",
     credits: 3,
     language: "English",
     quota: 30,
@@ -6393,7 +6393,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "ENE6511A",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -6424,7 +6424,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "ENE6511G",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -6455,7 +6455,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "ENE6531",
-    name: "科研研討會",
+    name: "科研研讨會",
     credits: 3,
     language: "English",
     quota: 999,
@@ -10476,7 +10476,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT6330",
-    name: "代數拓撲",
+    name: "代数拓撲",
     credits: 3,
     language: "English",
     quota: 20,
@@ -10499,7 +10499,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT7610",
-    name: "應用數學專題",
+    name: "应用数学专题",
     credits: 3,
     language: "English",
     quota: 20,
@@ -10522,7 +10522,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT7710",
-    name: "金融數學專題",
+    name: "金融数学专题",
     credits: 3,
     language: "English",
     quota: 65,
@@ -10545,7 +10545,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT8900",
-    name: "數學研討會",
+    name: "数学研讨會",
     credits: 3,
     language: "English",
     quota: 999,
@@ -10576,7 +10576,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT8990A",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -10607,7 +10607,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT8990G",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -12796,7 +12796,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE5121",
-    name: "固態物理學",
+    name: "固態物理学",
     credits: 3,
     language: "English",
     quota: 60,
@@ -12865,7 +12865,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6207",
-    name: "高等計算化學",
+    name: "高等计算化学",
     credits: 3,
     language: "English",
     quota: 25,
@@ -12888,7 +12888,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6307",
-    name: "磁學和自旋電子學",
+    name: "磁学和自旋電子学",
     credits: 3,
     language: "English",
     quota: 20,
@@ -12911,7 +12911,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6503",
-    name: "能源與環境材料",
+    name: "能源与環境材料",
     credits: 3,
     language: "English",
     quota: 50,
@@ -12957,7 +12957,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6511A",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -12988,7 +12988,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6511G",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -13019,7 +13019,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6531",
-    name: "科研講座",
+    name: "科研讲座",
     credits: 3,
     language: "English",
     quota: 999,
@@ -15261,7 +15261,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY5110",
-    name: "經典力學和狹義相對論",
+    name: "经典力学和狹義相对论",
     credits: 3,
     language: "English",
     quota: 20,
@@ -15292,7 +15292,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY5130",
-    name: "統計力學",
+    name: "统计力学",
     credits: 3,
     language: "English",
     quota: 20,
@@ -15338,7 +15338,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY6100",
-    name: "半導體物理學",
+    name: "半导体物理学",
     credits: 3,
     language: "English",
     quota: 20,
@@ -15361,7 +15361,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY6431",
-    name: "科研研討會",
+    name: "科研研讨會",
     credits: 3,
     language: "English",
     quota: 999,
@@ -15392,7 +15392,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY8003A",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -15423,7 +15423,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY8003G",
-    name: "論文研究",
+    name: "论文研究",
     credits: 3,
     language: "English",
     quota: 999,
@@ -19610,7 +19610,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6004",
-    name: "圖像處理與計算機視覺",
+    name: "图像处理与计算机视覺",
     credits: 3,
     language: "English",
     quota: 230,
@@ -19633,7 +19633,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6006",
-    name: "數據分析",
+    name: "数据分析",
     credits: 3,
     language: "English",
     quota: 140,
@@ -19656,7 +19656,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6007",
-    name: "機器學習",
+    name: "机器学習",
     credits: 3,
     language: "English",
     quota: 180,
@@ -19687,7 +19687,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6014",
-    name: "高級無線通信",
+    name: "高级無线通信",
     credits: 3,
     language: "English",
     quota: 110,
@@ -19710,7 +19710,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CIE6023",
-    name: "增強學習",
+    name: "增強学習",
     credits: 3,
     language: "English",
     quota: 160,
@@ -20562,7 +20562,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "CSS3410",
-    name: "計算傳播學專題",
+    name: "计算傳播学专题",
     credits: 3,
     language: "English",
     quota: 25,
@@ -22328,7 +22328,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "ENE6012",
-    name: "能源經濟學",
+    name: "能源经济学",
     credits: 3,
     language: "English",
     quota: 40,
@@ -25351,7 +25351,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT5210",
-    name: "高等抽象代數 （一）",
+    name: "高等抽象代数 （一）",
     credits: 3,
     language: "English",
     quota: 50,
@@ -25374,7 +25374,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT5620",
-    name: "應用數學中的方法",
+    name: "应用数学中的方法",
     credits: 3,
     language: "English",
     quota: 40,
@@ -25397,7 +25397,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT6210",
-    name: "李代數及其表示",
+    name: "李代数及其表示",
     credits: 3,
     language: "English",
     quota: 40,
@@ -25466,7 +25466,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MAT7120",
-    name: "偏微分方程專題",
+    name: "偏微分方程专题",
     credits: 3,
     language: "English",
     quota: 40,
@@ -27498,7 +27498,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE3001",
-    name: "計算材料科學與人工智能",
+    name: "计算材料科学与人工智能",
     credits: 3,
     language: "English",
     quota: 40,
@@ -27636,7 +27636,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6001",
-    name: "高級材料科學與工程",
+    name: "高级材料科学与工程",
     credits: 3,
     language: "English",
     quota: 75,
@@ -27659,7 +27659,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6106",
-    name: "材料的電學、光學及磁學性質",
+    name: "材料的電学、光学及磁学性質",
     credits: 3,
     language: "English",
     quota: 50,
@@ -27751,7 +27751,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6202",
-    name: "高等有機化學",
+    name: "高等有机化学",
     credits: 3,
     language: "English",
     quota: 70,
@@ -27774,7 +27774,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6203",
-    name: "高等物理化學",
+    name: "高等物理化学",
     credits: 3,
     language: "English",
     quota: 50,
@@ -27797,7 +27797,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6204",
-    name: "高等分析化學",
+    name: "高等分析化学",
     credits: 3,
     language: "English",
     quota: 60,
@@ -27843,7 +27843,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6211",
-    name: "熱力學與動力學",
+    name: "熱力学与动力学",
     credits: 3,
     language: "English",
     quota: 70,
@@ -27866,7 +27866,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MSE6306",
-    name: "半導體器件物理",
+    name: "半导体器件物理",
     credits: 3,
     language: "English",
     quota: 67,
@@ -29242,7 +29242,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "MUS6605",
-    name: "音樂與人文精神 I",
+    name: "音樂与人文精神 I",
     credits: 3,
     language: "English",
     quota: 30,
@@ -30694,7 +30694,7 @@ export const COURSES: readonly Course[] = [
   },
   {
     code: "PHY5420",
-    name: "電動力學",
+    name: "電动力学",
     credits: 3,
     language: "English",
     quota: 60,
