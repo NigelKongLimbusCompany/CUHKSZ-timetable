@@ -1,5 +1,3 @@
-import { isMarkedAsUntransferable } from "node:worker_threads";
-
 export type SectionType = "LEC" | "TUT" | "LAB" | "THE" | "SEM";
 
 export const SECTION_TYPES: readonly SectionType[] = ["LEC", "TUT", "LAB", "THE", "SEM"];
@@ -15,58 +13,7 @@ export interface Meeting {
   location: string;
 }
 
-export interface Section {
-  id: string;
-  type: SectionType;
-  label: string;
-  instructor: string;
-  meetings: Meeting[];
-}
-
-export interface Course {
-  code: string;
-  name: string;
-  credits: number;
-  language: string;
-  quota: number;
-  school: string;
-  prerequisites: string[];
-  exclusions: string[];
-  note: string;
-  sections: Section[];
-}
-
-export interface Selection {
-  code: string;
-  picks: Partial<Record<SectionType, string>>;
-  bg: string;
-  fg: string;
-}
-
-/** course code -> section id -> meetings replacing the built-in ones. */
-export type Overrides = Record<string, Record<string, Meeting[]>>;
-
-export interface PlanState {
-  selections: Selection[];
-  overrides: Overrides;
-}
-
-export interface Block {
-  key: string;
-  code: string;
-  sectionId: string;
-  label: string;
-  day: number;
-  start: number;
-  end: number;
-  location: string;
-  instructor: string;
-  bg: string;
-  fg: string;
-}
-
 export type Term = "FALL" | "SPRING";
-export type TermFilter = "ALL" | Term;
 
 export interface Section {
   id: string;
@@ -90,4 +37,37 @@ export interface Course {
   exclusions: string[];
   note: string;
   sections: Section[];
+}
+
+export interface Selection {
+  code: string;
+  picks: Partial<Record<SectionType, string>>;
+  bg: string;
+  fg: string;
+}
+
+/** course code -> section id -> meetings replacing the built-in ones. */
+export type Overrides = Record<string, Record<string, Meeting[]>>;
+
+export interface PlanState {
+  /** 这份课表属于哪个学期：班别、统计、分享都只在这个学期内成立。 */
+  term: Term;
+  selections: Selection[];
+  overrides: Overrides;
+}
+
+export interface Block {
+  key: string;
+  code: string;
+  sectionId: string;
+  /** 该块所属班别的学期；用户自建的额外时间段没有学期，任何学期视图都会显示。 */
+  term?: Term;
+  label: string;
+  day: number;
+  start: number;
+  end: number;
+  location: string;
+  instructor: string;
+  bg: string;
+  fg: string;
 }

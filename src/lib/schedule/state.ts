@@ -1,3 +1,5 @@
+import { overlaps } from "./conflicts";
+import { isUsableMeeting } from "./time";
 import { PRESETS, presetAt } from "./palette";
 import {
   CUSTOM_SECTION_ID,
@@ -5,19 +7,160 @@ import {
   type Block,
   type Course,
   type Meeting,
+  type Overrides,
   type PlanState,
+  type Section,
   type SectionType,
   type Selection,
+  type Term,
 } from "./types";
 
-export const EMPTY_STATE: PlanState = { selections: [], overrides: {} };
+export function emptyPlan(term: Term): PlanState {
+  return { term, selections: [], overrides: {} };
+}
 
-export function defaultPicks(course: Course): Partial<Record<SectionType, string>> {
+/** 换学期：班别按新学期重挑，未开课的课移出，指向旧班别的覆盖值丢弃。 */
+export function switchTerm(
+  state: PlanState,
+  term: Term,
+  courses: readonly Course[],
+): { state: PlanState; dropped: string[] } {
+  if (state.term === term) return { state, dropped: [] };
+
+  const byCode = new Map(courses.map((course) => [course.code, course]));
+  const target = { ...state, term };
+  const dropped: string[] = [];
+
+  const assemble = (order: readonly Selection[]): PlanState => {
+    const selections: Selection[] = [];
+    const overrides: Overrides = {};
+    const occupied: Meeting[] = [];
+
+    for (const selection of order) {
+      const course = byCode.get(selection.code);
+      const sections = course?.sections.filter((section) => section.term === term) ?? [];
+      if (!course || sections.length === 0) {
+        if (!dropped.includes(selection.code)) dropped.push(selection.code);
+        continue;
+      }
+      const fallback: Partial<Record<SectionType, string>> = {};
+      for (const type of SECTION_TYPES) {
+        const first = sections.find((section) => section.type === type);
+        if (first) fallback[type] = first.id;
+      }
+      const picks = fittingPicks(target, course, occupied, term) ?? fallback;
+      const next = { ...selection, picks };
+      selections.push(next);
+      for (const { section } of pickedSections(course, next, term)) {
+        occupied.push(...getMeetings(target, course, section.id));
+      }
+
+      const kept = state.overrides[selection.code];
+      if (!kept) continue;
+      const filtered: Record<string, Meeting[]> = {};
+      for (const [sectionId, meetings] of Object.entries(kept)) {
+        if (sectionId === CUSTOM_SECTION_ID || sections.some((s) => s.id === sectionId)) {
+          filtered[sectionId] = meetings;
+        }
+      }
+      if (Object.keys(filtered).length > 0) overrides[selection.code] = filtered;
+    }
+
+    return { term, selections, overrides };
+  };
+
+  // 顺序会影响贪心结果；正反各排一次，取冲突更少的那份。
+  const forward = assemble(state.selections);
+  const forwardConflicts = countConflicts(forward, courses);
+  const best =
+    forwardConflicts === 0
+      ? forward
+      : (() => {
+          const reverse = assemble([...state.selections].reverse());
+          return countConflicts(reverse, courses) < forwardConflicts ? reverse : forward;
+        })();
+
+  return { state: best, dropped };
+}
+
+/** 数一下这份课表里有多少对重叠的块（只用于比较两种重排结果）。 */
+function countConflicts(plan: PlanState, courses: readonly Course[]): number {
+  const blocks = resolveBlocks(plan, courses);
+  let count = 0;
+  for (let i = 0; i < blocks.length; i += 1) {
+    for (let j = i + 1; j < blocks.length; j += 1) {
+      const a = blocks[i]!;
+      const b = blocks[j]!;
+      if (a.code !== b.code && overlaps(a, b)) count += 1;
+    }
+  }
+  return count;
+}
+
+export function defaultPicks(
+  course: Course,
+  preferredTerm?: Term,
+): Partial<Record<SectionType, string>> {
   const picks: Partial<Record<SectionType, string>> = {};
   for (const type of SECTION_TYPES) {
-    const first = course.sections.find((s) => s.type === type);
-    if (first) picks[type] = first.id;
+    const sections = course.sections.filter((s) => s.type === type);
+    const chosen =
+      (preferredTerm ? sections.find((s) => s.term === preferredTerm) : undefined) ?? sections[0];
+    if (chosen) picks[type] = chosen.id;
   }
+  return picks;
+}
+
+/** 每种班别各挑一个，互不重叠并避开 occupied；无解返回 null。 */
+export function fittingPicks(
+  state: PlanState,
+  course: Course,
+  occupied: readonly Meeting[],
+  preferredTerm?: Term,
+): Partial<Record<SectionType, string>> | null {
+  // 指定学期时只在该学期内挑班别；某类班别只存在于别的学期则视为排不进来。
+  if (
+    preferredTerm &&
+    SECTION_TYPES.some((type) => {
+      const ofType = course.sections.filter((section) => section.type === type);
+      return ofType.length > 0 && !ofType.some((section) => section.term === preferredTerm);
+    })
+  ) {
+    return null;
+  }
+  const groups = SECTION_TYPES.map((type) => {
+    const sections = course.sections.filter((section) => section.type === type);
+    return preferredTerm ? sections.filter((section) => section.term === preferredTerm) : sections;
+  }).filter((sections) => sections.length > 0);
+  if (groups.length === 0) return null;
+
+  const chosen: Section[] = [];
+  let chosenMeetings: Meeting[] = [];
+
+  const fits = (meetings: readonly Meeting[]) =>
+    !meetings.some(
+      (meeting) =>
+        occupied.some((other) => overlaps(meeting, other)) ||
+        chosenMeetings.some((other) => overlaps(meeting, other)),
+    );
+
+  const search = (index: number): boolean => {
+    if (index === groups.length) return true;
+    for (const section of groups[index] ?? []) {
+      const meetings = getMeetings(state, course, section.id).filter(isUsableMeeting);
+      if (meetings.length === 0 || !fits(meetings)) continue;
+      chosen.push(section);
+      chosenMeetings = [...chosenMeetings, ...meetings];
+      if (search(index + 1)) return true;
+      chosen.pop();
+      chosenMeetings = chosenMeetings.slice(0, chosenMeetings.length - meetings.length);
+    }
+    return false;
+  };
+
+  if (!search(0)) return null;
+  const picks: Partial<Record<SectionType, string>> = {};
+  for (const section of chosen) picks[section.type] = section.id;
   return picks;
 }
 
@@ -26,20 +169,32 @@ function nextPreset(selections: Selection[]) {
   return PRESETS.find((p) => !used.has(p.bg)) ?? presetAt(selections.length);
 }
 
-export function addCourse(state: PlanState, course: Course): PlanState {
+export function addCourse(
+  state: PlanState,
+  course: Course,
+  picks?: Partial<Record<SectionType, string>>,
+): PlanState {
   if (state.selections.some((s) => s.code === course.code)) return state;
+  // 课表只属于一个学期：本学期没开课的课程不能进状态，否则链接解码会把它丢掉。
+  if (!course.sections.some((section) => section.term === state.term)) return state;
   const preset = nextPreset(state.selections);
   return {
     ...state,
     selections: [
       ...state.selections,
-      { code: course.code, picks: defaultPicks(course), bg: preset.bg, fg: preset.fg },
+      {
+        code: course.code,
+        picks: picks ?? defaultPicks(course, state.term),
+        bg: preset.bg,
+        fg: preset.fg,
+      },
     ],
   };
 }
 
 export function removeCourse(state: PlanState, code: string): PlanState {
   return {
+    ...state,
     selections: state.selections.filter((s) => s.code !== code),
     overrides: Object.fromEntries(Object.entries(state.overrides).filter(([key]) => key !== code)),
   };
@@ -109,18 +264,45 @@ export function getMeetings(state: PlanState, course: Course, sectionId: string)
   return course.sections.find((s) => s.id === sectionId)?.meetings ?? [];
 }
 
+export interface PickedSection {
+  type: SectionType;
+  section: Section;
+}
+
+/** 生效班别：只在该学期内挑，picks 指向别的学期时回退到本学期第一个。 */
+export function pickedSections(course: Course, selection: Selection, term?: Term): PickedSection[] {
+  const result: PickedSection[] = [];
+  for (const type of SECTION_TYPES) {
+    const ofType = course.sections.filter((s) => s.type === type);
+    const sections = term ? ofType.filter((s) => s.term === term) : ofType;
+    const section = sections.find((s) => s.id === selection.picks[type]) ?? sections[0];
+    if (section) result.push({ type, section });
+  }
+  return result;
+}
+
 /** Every time block the current plan puts on the calendar. */
 export function resolveBlocks(state: PlanState, courses: readonly Course[]): Block[] {
   const blocks: Block[] = [];
+  const byCode = new Map(courses.map((course) => [course.code, course]));
   for (const selection of state.selections) {
-    const course = courses.find((c) => c.code === selection.code);
+    const course = byCode.get(selection.code);
     if (!course) continue;
-    const push = (sectionId: string, label: string, instructor: string, meetings: Meeting[]) => {
+    const push = (
+      sectionId: string,
+      label: string,
+      instructor: string,
+      meetings: Meeting[],
+      term?: Term,
+    ) => {
       meetings.forEach((meeting, index) => {
+        // 目录数据里有 start === end === 0 的坏时间段；它画不出来，也不能参与冲突计算。
+        if (!isUsableMeeting(meeting)) return;
         blocks.push({
           key: `${course.code}:${sectionId}:${index}`,
           code: course.code,
           sectionId,
+          ...(term ? { term } : {}),
           label,
           day: meeting.day,
           start: meeting.start,
@@ -132,11 +314,14 @@ export function resolveBlocks(state: PlanState, courses: readonly Course[]): Blo
         });
       });
     };
-    for (const type of SECTION_TYPES) {
-      const ofType = course.sections.filter((s) => s.type === type);
-      const section = ofType.find((s) => s.id === selection.picks[type]) ?? ofType[0];
-      if (!section) continue;
-      push(section.id, section.label, section.instructor, getMeetings(state, course, section.id));
+    for (const { section } of pickedSections(course, selection, state.term)) {
+      push(
+        section.id,
+        section.label,
+        section.instructor,
+        getMeetings(state, course, section.id),
+        section.term,
+      );
     }
     push(CUSTOM_SECTION_ID, "自定义", "", state.overrides[course.code]?.[CUSTOM_SECTION_ID] ?? []);
   }

@@ -91,3 +91,33 @@ export function layoutBlocks(blocks: Block[]): Map<string, Slot> {
   }
   return slots;
 }
+
+export interface ConflictGroup {
+  a: Block;
+  b: Block;
+  days: number[];
+  start: number;
+  end: number;
+}
+
+/** 同一对班别、同一重叠区间的冲突合并成一行，days 为发生的星期。 */
+export function groupConflicts(conflicts: Conflict[]): ConflictGroup[] {
+  const groups = new Map<string, ConflictGroup>();
+  for (const conflict of conflicts) {
+    const key = `${conflict.a.code}:${conflict.a.sectionId}|${conflict.b.code}:${conflict.b.sectionId}|${conflict.start}|${conflict.end}`;
+    const existing = groups.get(key);
+    if (existing) {
+      if (!existing.days.includes(conflict.day)) existing.days.push(conflict.day);
+    } else {
+      groups.set(key, {
+        a: conflict.a,
+        b: conflict.b,
+        days: [conflict.day],
+        start: conflict.start,
+        end: conflict.end,
+      });
+    }
+  }
+  for (const group of groups.values()) group.days.sort((x, y) => x - y);
+  return [...groups.values()];
+}

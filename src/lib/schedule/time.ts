@@ -7,6 +7,11 @@ export const DAYS: readonly number[] = [1, 2, 3, 4, 5, 6];
 export const DAY_START = 8 * 60 + 30;
 export const DAY_END = 21 * 60 + 30;
 
+/** 日程里能画出来、能参与冲突计算的时间段：周一到周六且起止有效。 */
+export function isUsableMeeting(meeting: Meeting): boolean {
+  return meeting.day >= 1 && meeting.day <= 6 && meeting.end > meeting.start;
+}
+
 export function dayLabel(day: number): string {
   return DAY_LABELS[day - 1] ?? "周?";
 }

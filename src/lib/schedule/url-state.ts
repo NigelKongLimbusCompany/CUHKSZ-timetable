@@ -7,20 +7,24 @@ import {
   type Overrides,
   type PlanState,
   type SectionType,
+  type Term,
 } from "./types";
 
-/**
- * Query parameters carrying the whole timetable.
- * s: courses joined by "_", each "CODE-L1.T2-bgHex-fgHex" (only characters a URL leaves as is).
- * o: present only after the user edits time slots; base64url of {code: {sectionId: [[day,start,end,location]]}}.
- */
+/** 链接参数：t=学期；s=课程（"~" 分隔）；o=改过的时间段（base64url）。 */
 export interface PlanSearch {
+  t?: "FALL" | "SPRING";
   s?: string;
   o?: string;
 }
 
 const MAX_MEETINGS = 12;
 const MAX_LOCATION = 40;
+
+/** Separates selections in `s`; "~" survives URLs untouched and occurs in no code or section id. */
+const SELECTION_SEPARATOR = "~";
+function splitSelections(raw: string): string[] {
+  return raw === "" ? [] : raw.split(SELECTION_SEPARATOR);
+}
 
 function toBase64Url(text: string): string {
   let binary = "";
@@ -37,7 +41,7 @@ function fromBase64Url(value: string): string {
 }
 
 export function encodeState(state: PlanState): PlanSearch {
-  const search: PlanSearch = {};
+  const search: PlanSearch = { t: state.term };
   if (state.selections.length === 0) return search;
   search.s = state.selections
     .map((sel) =>
@@ -50,7 +54,7 @@ export function encodeState(state: PlanState): PlanSearch {
         sel.fg.replace("#", "").toLowerCase(),
       ].join("-"),
     )
-    .join("_");
+    .join(SELECTION_SEPARATOR);
 
   const compact: Record<string, Record<string, (number | string)[][]>> = {};
   for (const sel of state.selections) {
@@ -116,16 +120,29 @@ function parseOverrides(value: string | undefined, selected: Course[]): Override
 
 /** Rebuilds the timetable from a link; unknown courses, sections and broken values are dropped. */
 export function decodeState(search: PlanSearch, courses: readonly Course[]): PlanState {
-  const state: PlanState = { selections: [], overrides: {} };
+  const raw = search.s ?? "";
+  // 旧链接没有 t：班别 id 带学期前缀，按前缀推断，避免把春季课表当成秋季丢掉。
+  const term: Term =
+    search.t === "SPRING" || search.t === "FALL"
+      ? search.t
+      : raw.includes("SPRING_")
+        ? "SPRING"
+        : "FALL";
+  const state: PlanState = { term, selections: [], overrides: {} };
   const selected: Course[] = [];
-  for (const chunk of (search.s ?? "").split("_")) {
+  const byCode = new Map(courses.map((course) => [course.code, course]));
+  const chunks = splitSelections(raw);
+  for (const chunk of chunks) {
     const [code, sectionPart, bgPart, fgPart] = chunk.split("-");
-    const course = courses.find((c) => c.code === code);
+    if (!code) continue;
+    const course = byCode.get(code);
     if (!course || selected.includes(course)) continue;
+    const sections = course.sections.filter((section) => section.term === term);
+    if (sections.length === 0) continue;
     const ids = (sectionPart ?? "").split(".");
     const picks: Partial<Record<SectionType, string>> = {};
     for (const type of SECTION_TYPES) {
-      const ofType = course.sections.filter((s) => s.type === type);
+      const ofType = sections.filter((section) => section.type === type);
       const section = ofType.find((s) => ids.includes(s.id)) ?? ofType[0];
       if (section) picks[type] = section.id;
     }
