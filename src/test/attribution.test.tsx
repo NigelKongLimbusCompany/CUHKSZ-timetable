@@ -24,6 +24,6 @@ describe("required attribution", () => {
 
   it("keeps the data disclaimer next to the attribution", () => {
     render(<SiteFooter />);
-    expect(document.body.textContent).toContain("实际开课与时间请以学校教务系统为准");
+    expect(document.body.textContent).toContain("实际选课与毕业审核请以学校教务系统为准");
   });
 });
