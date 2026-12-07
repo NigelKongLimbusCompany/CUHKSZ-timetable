@@ -49,5 +49,20 @@ jobs:
               echo "output-dir: $(ls -1 .output 2>&1 | tr '\n' ' ')"
               echo "cpu: $(nproc)  mem: $(free -m | awk '/Mem:/{print $2"MB total"}')"
               echo "images: $(docker images --format '{{.Repository}}:{{.Tag}}' 2>&1 | head -5 | tr '\n' ' ')"
-            } > public/_diag.txt 2>&1
+            {
+              echo "--- run.sh ---"
+              cat /opt/1panel/runtime/node/timetable/run.sh 2>&1
+              echo "--- env keys ---"
+              cut -d= -f1 /opt/1panel/runtime/node/timetable/.env 2>&1
+              echo "--- disk ---"
+              df -h / | tail -1
+              du -sh /home/myweb 2>/dev/null
+              echo "--- openresty ---"
+              ls /opt/1panel/apps/openresty 2>&1 | head -3
+              for f in /opt/1panel/apps/openresty/openresty/conf/nginx.conf /opt/1panel/apps/openresty/nginx/conf/nginx.conf; do
+                [ -f "$f" ] && { echo "found $f"; grep -n "gzip" "$f" | head -8; }
+              done
+              echo "--- local port ---"
+              curl -s -o /dev/null -w "localhost:3000 -> %{http_code}\n" http://127.0.0.1:3000/ 2>&1
+            } >> public/_diag.txt 2>&1            } > public/_diag.txt 2>&1
             cat public/_diag.txt
