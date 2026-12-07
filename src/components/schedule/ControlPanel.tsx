@@ -13,6 +13,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n, type MessageKey } from "@/i18n";
 import { moveSelection } from "@/lib/schedule/search-nav";
 import { fittingPicks, getMeetings, switchTerm } from "@/lib/schedule/state";
 import { isUsableMeeting, summarizeMeetings } from "@/lib/schedule/time";
@@ -73,7 +74,7 @@ function Chips({
   return (
     <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-2">
       <span className="pt-1 text-xs text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${label}筛选`}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
         {[ALL, ...options].map((option) => (
           <button
             key={option}
@@ -143,6 +144,26 @@ export function ControlPanel({
   onLoadExample,
   onOpenMobileCalendar,
 }: ControlPanelProps) {
+  const LABEL_KEYS: Record<string, MessageKey> = {
+    周一: "day.1",
+    周二: "day.2",
+    周三: "day.3",
+    周四: "day.4",
+    周五: "day.5",
+    周六: "day.6",
+    不限时段: "slot.all",
+    上午: "slot.morning",
+    下午: "slot.afternoon",
+    晚间: "slot.evening",
+    全部: "filter.all",
+    "本科 (UG)": "filter.ug",
+    "研究生 (PG)": "filter.pg",
+  };
+  const { t } = useI18n();
+  const label = (value: string) => {
+    const key = LABEL_KEYS[value];
+    return key ? t(key) : value;
+  };
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -384,13 +405,13 @@ export function ControlPanel({
 
   return (
     <aside
-      aria-label="选课控制面板"
+      aria-label={t("panel.aria")}
       className="grid content-start gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:gap-5 lg:overflow-y-auto lg:pr-1"
     >
       <section className="grid gap-2.5 rounded-xl border border-border bg-card p-3 shadow-sm">
         {/* 第一层：学期（决定整张课表，不放进高级筛选） */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5" role="group" aria-label="学期">
+          <div className="flex items-center gap-1.5" role="group" aria-label={t("panel.termGroup")}>
             {(["FALL", "SPRING"] as const).map((term) => {
               const active = selectedTerm === term;
               const cost = active ? 0 : termSwitchCost[term];
@@ -406,13 +427,17 @@ export function ControlPanel({
                       : "cursor-pointer rounded-full border border-border bg-background px-2.5 py-1 text-xs text-foreground hover:bg-muted"
                   }
                 >
-                  {term === "FALL" ? "秋季" : "春季"}
-                  {cost > 0 && <span className="ml-1 text-[10px] opacity-80">移出 {cost}</span>}
+                  {term === "FALL" ? t("term.fall") : t("term.spring")}
+                  {cost > 0 && (
+                    <span className="ml-1 text-[10px] opacity-80">
+                      {t("term.drop", { n: cost })}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-          <span className="text-[11px] text-muted-foreground">切换学期 = 换一张课表</span>
+          <span className="text-[11px] text-muted-foreground">{t("term.switchHint")}</span>
         </div>
 
         {/* 第一层：搜索框 */}
@@ -422,7 +447,7 @@ export function ControlPanel({
             ref={searchRef}
             type="search"
             role="combobox"
-            aria-label="搜索课程"
+            aria-label={t("search.label")}
             aria-autocomplete="list"
             aria-controls={listOpen ? "course-options" : undefined}
             aria-expanded={listOpen}
@@ -431,7 +456,7 @@ export function ControlPanel({
                 ? `course-option-${rows[activeIndex].code}`
                 : undefined
             }
-            placeholder="按课号或中文课名搜索，如 STA2001"
+            placeholder={t("search.placeholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
@@ -443,12 +468,7 @@ export function ControlPanel({
             </kbd>
           )}
         </div>
-        <p className="text-[11px] text-muted-foreground">
-          按 <span className="font-medium text-foreground">/</span> 聚焦搜索 ·
-          <span className="font-medium text-foreground"> ↑↓ </span>选择 ·
-          <span className="font-medium text-foreground"> Enter </span>加入 ·
-          <span className="font-medium text-foreground"> Esc </span>收起
-        </p>
+        <p className="text-[11px] text-muted-foreground">{t("search.hint")}</p>
 
         {/* 第一层：高频快捷开关 + 渐进式高级筛选触发器 */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -464,7 +484,7 @@ export function ControlPanel({
             )}
           >
             <CheckCircle2 className="size-3.5" />
-            仅看无冲突可选课
+            {t("panel.onlyFit")}
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -472,11 +492,11 @@ export function ControlPanel({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                title="清空全部筛选"
+                title={t("panel.resetTitle")}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <RotateCcw className="size-3" />
-                重置
+                {t("panel.reset")}
               </button>
             )}
             <button
@@ -491,7 +511,7 @@ export function ControlPanel({
               )}
             >
               <SlidersHorizontal className="size-3.5" />
-              筛选
+              {t("panel.filters")}
               {activeAdvancedCount > 0 && (
                 <span className="ml-0.5 rounded-full bg-primary px-1.5 py-0.2 text-[10px] font-semibold text-primary-foreground">
                   {activeAdvancedCount}
@@ -509,7 +529,7 @@ export function ControlPanel({
         {/* 折叠态摘要提示：收起时仍让用户一眼看到当前限制了哪些条件 */}
         {!showAdvancedFilters && activeAdvancedCount > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-            <span>已启用：</span>
+            <span>{t("panel.active")}</span>
             {school !== ALL && (
               <span className="rounded bg-background px-1.5 py-0.5 text-foreground shadow-2xs">
                 {school}
@@ -529,7 +549,7 @@ export function ControlPanel({
             )}
             {selectedTimeSlot !== "ALL" && activeSlotConfig && (
               <span className="rounded bg-background px-1.5 py-0.5 text-foreground shadow-2xs">
-                {activeSlotConfig.label}
+                {label(activeSlotConfig.label)}
               </span>
             )}
           </div>
@@ -540,8 +560,12 @@ export function ControlPanel({
           <div className="grid gap-3 border-t border-border/70 pt-2.5">
             {/* 周几筛选（支持多选） */}
             <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-2">
-              <span className="pt-1 text-xs text-muted-foreground">周几</span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="上课星期筛选">
+              <span className="pt-1 text-xs text-muted-foreground">{t("panel.weekday")}</span>
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label={t("panel.weekdayGroup")}
+              >
                 <button
                   type="button"
                   aria-pressed={selectedDays.length === 0}
@@ -570,7 +594,7 @@ export function ControlPanel({
                           : "border-border bg-background hover:bg-accent",
                       )}
                     >
-                      {day.label}
+                      {label(day.label)}
                     </button>
                   );
                 })}
@@ -579,8 +603,12 @@ export function ControlPanel({
 
             {/* 上课时段筛选 */}
             <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-2">
-              <span className="pt-1 text-xs text-muted-foreground">时段</span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="上课时段筛选">
+              <span className="pt-1 text-xs text-muted-foreground">{t("panel.slot")}</span>
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label={t("panel.slotGroup")}
+              >
                 {TIME_SLOT_OPTIONS.map((slot) => {
                   const active = selectedTimeSlot === slot.id;
                   return (
@@ -596,7 +624,7 @@ export function ControlPanel({
                           : "border-border bg-background hover:bg-accent",
                       )}
                     >
-                      {slot.label}
+                      {label(slot.label)}
                       {slot.hint ? (
                         <span
                           className={cn(
@@ -613,10 +641,15 @@ export function ControlPanel({
               </div>
             </div>
 
-            <Chips label="学院" options={schools} value={school} onChange={setSchool} />
+            <Chips
+              label={t("panel.school")}
+              options={schools}
+              value={school}
+              onChange={setSchool}
+            />
 
             <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-2">
-              <span className="text-xs text-muted-foreground">层次</span>
+              <span className="text-xs text-muted-foreground">{t("panel.level")}</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
@@ -650,9 +683,9 @@ export function ControlPanel({
       <section aria-labelledby="selected-heading" className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <h2 id="selected-heading" className="font-display text-base font-semibold">
-            已选课程
+            {t("panel.selected")}
             <span className="ml-2 text-sm font-normal text-muted-foreground">
-              {state.selections.length} 门
+              {state.selections.length} {t("summary.courses")}
             </span>
           </h2>
           {onOpenMobileCalendar && state.selections.length > 0 && (
@@ -668,7 +701,7 @@ export function ControlPanel({
         </div>
         {state.selections.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-card/60 p-4 text-sm text-muted-foreground">
-            <p>还没有选课。从下方列表加入课程，或先看一份示例。</p>
+            <p>{t("panel.emptySelected")}</p>
             <Button variant="outline" size="sm" className="mt-3" onClick={onLoadExample}>
               <Sparkles />
               载入示例课表
@@ -702,16 +735,16 @@ export function ControlPanel({
 
       <section aria-labelledby="available-heading" className="grid gap-2">
         <h2 id="available-heading" className="font-display text-base font-semibold">
-          可选课程
+          {t("panel.available")}
           {hasCriteria && (
             <span className="ml-2 text-sm font-normal text-muted-foreground">
-              {filtered.length} / {courses.length} 门
+              {t("panel.countSuffix", { shown: filtered.length, total: courses.length })}
             </span>
           )}
         </h2>
         {!hasCriteria ? (
           <div className="rounded-lg border border-dashed border-border bg-card/60 p-4 text-sm text-muted-foreground">
-            <p>输入课号或课名开始，也可以先挑一个学院。</p>
+            <p>{t("panel.start")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {topSchools.map(([name, count]) => (
                 <button
@@ -725,11 +758,11 @@ export function ControlPanel({
                 </button>
               ))}
             </div>
-            <p className="mt-2.5 text-[11px]">共 {courses.length} 门课程</p>
+            <p className="mt-2.5 text-[11px]">{t("panel.total", { count: courses.length })}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-            <p>没有符合当前筛选条件的课程。</p>
+            <p>{t("panel.noResult")}</p>
             {hasCriteria && (
               <Button variant="outline" size="sm" className="mt-2.5" onClick={resetAllFilters}>
                 清空筛选条件
@@ -738,7 +771,12 @@ export function ControlPanel({
           </div>
         ) : (
           <>
-            <ul id="course-options" role="listbox" aria-label="课程结果" className="grid gap-2">
+            <ul
+              id="course-options"
+              role="listbox"
+              aria-label={t("panel.results")}
+              className="grid gap-2"
+            >
               {rows.map((course, index) => {
                 const selected = selectedCodes.has(course.code);
                 const fit = fitFor(course);
@@ -789,12 +827,12 @@ export function ControlPanel({
                             )}
                           >
                             {fitStatus === "fit"
-                              ? "可无冲突加入"
+                              ? t("status.fit")
                               : fitStatus === "no-time"
-                                ? "时间待定"
+                                ? t("status.noTime")
                                 : fitStatus === "excluded"
-                                  ? "与已选课互斥"
-                                  : "时间冲突"}
+                                  ? t("status.excluded")
+                                  : t("status.clash")}
                           </span>
                         )}
                       </p>
@@ -816,7 +854,7 @@ export function ControlPanel({
                       aria-hidden
                     >
                       {selected ? (
-                        "已选"
+                        t("status.added")
                       ) : (
                         <>
                           <Plus className="size-3.5" />
@@ -834,7 +872,7 @@ export function ControlPanel({
                 size="sm"
                 onClick={() => setVisibleLimit((limit) => limit + LIST_STEP)}
               >
-                显示更多（还有 {filtered.length - visibleLimit} 门）
+                {t("panel.showMore", { count: filtered.length - visibleLimit })}
               </Button>
             )}
           </>
