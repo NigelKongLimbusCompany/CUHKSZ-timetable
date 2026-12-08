@@ -223,6 +223,9 @@ export function ControlPanel({
         .join("|"),
     [state.selections],
   );
+  // fitFor 每次渲染会对可见行逐行重算；键不变时直接复用上次结果。
+  type FitResult = { status: FitStatus; picks: Partial<Record<SectionType, string>> | null };
+  const fitCacheRef = useRef(new Map<string, FitResult>());
   const fitPlan = useMemo(
     () => ({
       term: state.term,
@@ -240,11 +243,23 @@ export function ControlPanel({
     [fitSignature, state.term, state.overrides],
   );
   // 切到另一个学期会移出几门课；只看选课，改配色/时间段不需要重算。
+  // 学期间能开课的对照表：只依赖课程目录，建一次。
+  const termsByCode = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const course of allCourses) {
+      map.set(course.code, new Set(course.sections.map((section) => section.term)));
+    }
+    return map;
+  }, [allCourses]);
+
+  // 「切到另一个学期会移出几门」= 目标学期没有班别的已选课程数，O(n) 就够，
+  // 之前每次都跑两遍完整 switchTerm（包含重排与冲突计数）。
   const termSwitchCost = useMemo(() => {
-    const plan = { term: state.term, selections: fitPlan.selections, overrides: {} };
-    const count = (term: Term) => switchTerm(plan, term, allCourses).dropped.length;
+    const count = (term: Term) =>
+      state.selections.filter((selection) => !termsByCode.get(selection.code)?.has(term)).length;
     return { FALL: count("FALL"), SPRING: count("SPRING") } as Record<Term, number>;
-  }, [state.term, fitPlan, allCourses]);
+  }, [state.selections, termsByCode]);
+
   const selectedCodes = useMemo(() => new Set(selectedCodeList), [selectedCodeList]);
 
   // 与已选课程互为互斥的课程代码（任一方列出即算）。
@@ -257,22 +272,36 @@ export function ControlPanel({
 
   // 按需判定某一门课能否加入：只在渲染到的行或打开「仅看无冲突」时才计算。
   const fitFor = useCallback(
-    (course: Course): { status: FitStatus; picks: Partial<Record<SectionType, string>> | null } => {
+    (course: Course): FitResult => {
       if (selectedCodes.has(course.code)) return { status: "selected", picks: null };
       if (excludedBySelection.has(course.code)) return { status: "excluded", picks: null };
+      const cached = fitCacheRef.current.get(course.code);
+      if (cached) return cached;
       const picks = fittingPicks(fitPlan, course, occupiedMeetings, fitPlan.term);
-      if (picks) return { status: "fit", picks };
+      if (picks) {
+        const result: FitResult = { status: "fit", picks };
+        if (fitCacheRef.current.size > 800) fitCacheRef.current.clear();
+        fitCacheRef.current.set(course.code, result);
+        return result;
+      }
       const anyUsable = course.sections.some(
         (section) =>
           section.term === fitPlan.term &&
           getMeetings(fitPlan, course, section.id).some(isUsableMeeting),
       );
-      return { status: anyUsable ? "clash" : "no-time", picks: null };
+      const result: FitResult = { status: anyUsable ? "clash" : "no-time", picks: null };
+      if (fitCacheRef.current.size > 800) fitCacheRef.current.clear();
+      fitCacheRef.current.set(course.code, result);
+      return result;
     },
     [selectedCodes, excludedBySelection, fitPlan, occupiedMeetings],
   );
 
   // 统计高级筛选抽屉里当前激活的条件数量（用于在折叠态展示角标）
+  useEffect(() => {
+    fitCacheRef.current.clear();
+  }, [fitPlan, occupiedMeetings]);
+
   const activeAdvancedCount = useMemo(() => {
     let count = 0;
     if (school !== ALL) count += 1;
