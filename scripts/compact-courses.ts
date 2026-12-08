@@ -37,7 +37,12 @@ const raw = COURSES.map((course) => [
     TYPES.indexOf(section.type),
     s(section.label),
     s(section.instructor),
-    section.meetings.map((meeting) => [meeting.day, meeting.start, meeting.end, s(meeting.location)]),
+    section.meetings.map((meeting) => [
+      meeting.day,
+      meeting.start,
+      meeting.end,
+      s(meeting.location),
+    ]),
   ]),
 ]);
 
@@ -95,4 +100,9 @@ applyCuratedRelations(COURSES);
 `;
 
 writeFileSync("src/lib/schedule/courses.ts", output, "utf8");
-console.log("已生成 courses.ts：", (Buffer.byteLength(output) / 1024).toFixed(0), "KB，课程", COURSES.length);
+console.log(
+  "已生成 courses.ts：",
+  (Buffer.byteLength(output) / 1024).toFixed(0),
+  "KB，课程",
+  COURSES.length,
+);
