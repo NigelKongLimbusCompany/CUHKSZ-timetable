@@ -14,6 +14,12 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useI18n, type MessageKey } from "@/i18n";
+import {
+  blockedBySelection,
+  buildExclusionIndex,
+  buildSearchText,
+  matchesKeyword,
+} from "@/lib/schedule/lookup";
 import { moveSelection } from "@/lib/schedule/search-nav";
 import { fittingPicks, getMeetings, switchTerm } from "@/lib/schedule/state";
 import { isUsableMeeting, summarizeMeetings } from "@/lib/schedule/time";
@@ -242,19 +248,12 @@ export function ControlPanel({
   const selectedCodes = useMemo(() => new Set(selectedCodeList), [selectedCodeList]);
 
   // 与已选课程互为互斥的课程代码（任一方列出即算）。
-  const excludedBySelection = useMemo(() => {
-    const blocked = new Set<string>();
-    if (selectedCodeList.length === 0) return blocked;
-    const selected = new Set(selectedCodeList);
-    for (const course of allCourses) {
-      if (course.exclusions.some((code) => selected.has(code))) blocked.add(course.code);
-    }
-    for (const code of selectedCodeList) {
-      const course = allCourses.find((c) => c.code === code);
-      for (const other of course?.exclusions ?? []) blocked.add(other);
-    }
-    return blocked;
-  }, [allCourses, selectedCodeList]);
+  // 互斥关系只随课程目录变化：索引建一次，选课变化时按索引直接取。
+  const exclusionIndex = useMemo(() => buildExclusionIndex(allCourses), [allCourses]);
+  const excludedBySelection = useMemo(
+    () => blockedBySelection(exclusionIndex, selectedCodeList),
+    [exclusionIndex, selectedCodeList],
+  );
 
   // 按需判定某一门课能否加入：只在渲染到的行或打开「仅看无冲突」时才计算。
   const fitFor = useCallback(
@@ -301,6 +300,8 @@ export function ControlPanel({
   // 输入框立即回显，列表用延迟值：打第一个字时不会等 1200 门课筛完才动光标。
   const deferredQuery = useDeferredValue(query);
   const keyword = deferredQuery.trim().toLowerCase();
+  const keywordCompact = keyword.replace(/\s+/g, "");
+  const searchText = useMemo(() => buildSearchText(courses), [courses]);
   const activeSlotConfig =
     TIME_SLOT_OPTIONS.find((t) => t.id === selectedTimeSlot) ?? TIME_SLOT_OPTIONS[0];
 
@@ -308,18 +309,12 @@ export function ControlPanel({
   const baseFiltered = useMemo(() => {
     return courses.filter((c) => {
       if (school !== ALL && c.school !== school) return false;
-      if (keyword !== "") {
-        // 允许「CSC 3001」这种带空格的输入命中 CSC3001，同时保留英文课名的多词匹配。
-        const compact = keyword.replace(/\s+/g, "");
-        const hit = (text: string) => {
-          const lower = text.toLowerCase();
-          return lower.includes(keyword) || lower.replace(/\s+/g, "").includes(compact);
-        };
-        if (!hit(c.code) && !hit(c.name)) return false;
+      if (keyword !== "" && !matchesKeyword(searchText.get(c.code), keyword, keywordCompact)) {
+        return false;
       }
       return true;
     });
-  }, [courses, school, keyword]);
+  }, [courses, school, keyword, keywordCompact, searchText]);
 
   // 周几/时段要看改过的时间，因此单独一段；没有这两个条件时直接沿用便宜结果。
   const slotFiltered = useMemo(() => {
