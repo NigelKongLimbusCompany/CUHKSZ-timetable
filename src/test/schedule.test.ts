@@ -602,3 +602,20 @@ describe("fitting keeps timed sections when a part has no time", () => {
     expect(fittingPicks(emptyPlan("FALL"), synthetic, blocked, "FALL")).toBeNull();
   });
 });
+
+describe("compact catalogue", () => {
+  it("decodes the generated data back into complete courses", () => {
+    expect(COURSES.length).toBe(1243);
+    const sections = COURSES.reduce((sum, course) => sum + course.sections.length, 0);
+    expect(sections).toBe(1698);
+    for (const course of COURSES.slice(0, 50)) {
+      expect(course.code.length).toBeGreaterThan(2);
+      expect(typeof course.name).toBe("string");
+      expect(course.terms.length).toBeGreaterThan(0);
+      for (const section of course.sections) {
+        expect(["FALL", "SPRING"]).toContain(section.term);
+        for (const meeting of section.meetings) expect(typeof meeting.location).toBe("string");
+      }
+    }
+  });
+});
