@@ -17,8 +17,8 @@ import { useI18n, type MessageKey } from "@/i18n";
 import {
   blockedBySelection,
   buildExclusionIndex,
-  buildSearchText,
-  matchesKeyword,
+  buildGramIndex,
+  searchCodes,
 } from "@/lib/schedule/lookup";
 import { moveSelection } from "@/lib/schedule/search-nav";
 import { fittingPicks, getMeetings, switchTerm } from "@/lib/schedule/state";
@@ -301,7 +301,11 @@ export function ControlPanel({
   const deferredQuery = useDeferredValue(query);
   const keyword = deferredQuery.trim().toLowerCase();
   const keywordCompact = keyword.replace(/\s+/g, "");
-  const searchText = useMemo(() => buildSearchText(courses), [courses]);
+  const searchIndex = useMemo(() => buildGramIndex(courses), [courses]);
+  const matchedCodes = useMemo(
+    () => (keyword === "" ? null : searchCodes(searchIndex, deferredQuery)),
+    [searchIndex, keyword, deferredQuery],
+  );
   const activeSlotConfig =
     TIME_SLOT_OPTIONS.find((t) => t.id === selectedTimeSlot) ?? TIME_SLOT_OPTIONS[0];
 
@@ -309,12 +313,10 @@ export function ControlPanel({
   const baseFiltered = useMemo(() => {
     return courses.filter((c) => {
       if (school !== ALL && c.school !== school) return false;
-      if (keyword !== "" && !matchesKeyword(searchText.get(c.code), keyword, keywordCompact)) {
-        return false;
-      }
+      if (matchedCodes && !matchedCodes.has(c.code)) return false;
       return true;
     });
-  }, [courses, school, keyword, keywordCompact, searchText]);
+  }, [courses, school, matchedCodes]);
 
   // 周几/时段要看改过的时间，因此单独一段；没有这两个条件时直接沿用便宜结果。
   const slotFiltered = useMemo(() => {

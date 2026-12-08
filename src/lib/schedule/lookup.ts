@@ -1,41 +1,5 @@
 import type { Course } from "./types";
 
-/** 课程检索用的预归一化文本：每个课程只 toLowerCase 一次，而不是每次按键重算。 */
-export interface CourseSearchText {
-  code: string;
-  codeCompact: string;
-  name: string;
-  nameCompact: string;
-}
-
-export function buildSearchText(courses: readonly Course[]): Map<string, CourseSearchText> {
-  const index = new Map<string, CourseSearchText>();
-  for (const course of courses) {
-    index.set(course.code, {
-      code: course.code.toLowerCase(),
-      codeCompact: course.code.toLowerCase().replace(/\s+/g, ""),
-      name: course.name.toLowerCase(),
-      nameCompact: course.name.toLowerCase().replace(/\s+/g, ""),
-    });
-  }
-  return index;
-}
-
-/** 关键词命中：保留原来的「带空格也能命中 CSC 3001」行为。 */
-export function matchesKeyword(
-  text: CourseSearchText | undefined,
-  keyword: string,
-  keywordCompact: string,
-): boolean {
-  if (!text) return false;
-  return (
-    text.code.includes(keyword) ||
-    text.codeCompact.includes(keywordCompact) ||
-    text.name.includes(keyword) ||
-    text.nameCompact.includes(keywordCompact)
-  );
-}
-
 /**
  * 互斥关系索引：code → 与它互斥的课程代码。
  * 原来每次选课变化都要扫一遍全部课程，现在按索引直接取。
@@ -70,4 +34,63 @@ export function blockedBySelection(
     blocked.add(code);
   }
   return blocked;
+}
+
+/**
+ * 2 元组倒排索引：把「每次都扫 1243 门课 string.includes」换成倒排表交集。
+ */
+export interface SearchIndex {
+  courses: readonly Course[];
+  haystacks: readonly string[];
+  grams: Map<string, readonly number[]>;
+}
+
+const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, "");
+
+export function buildGramIndex(courses: readonly Course[]): SearchIndex {
+  const haystacks: string[] = [];
+  const grams = new Map<string, number[]>();
+  courses.forEach((course, index) => {
+    const haystack = normalize(course.code) + "|" + normalize(course.name);
+    haystacks.push(haystack);
+    const seen = new Set<string>();
+    for (let i = 0; i < haystack.length - 1; i += 1) {
+      const gram = haystack.slice(i, i + 2);
+      if (gram.includes("|") || seen.has(gram)) continue;
+      seen.add(gram);
+      const bucket = grams.get(gram);
+      if (bucket) bucket.push(index);
+      else grams.set(gram, [index]);
+    }
+  });
+  return { courses, haystacks, grams };
+}
+
+/** 返回命中课程的代码集合；空查询返回 null 表示「不过滤」。 */
+export function searchCodes(index: SearchIndex, query: string): Set<string> | null {
+  const compact = normalize(query);
+  if (compact === "") return null;
+  const hits = new Set<string>();
+  if (compact.length < 2) {
+    index.haystacks.forEach((haystack, i) => {
+      if (haystack.includes(compact)) hits.add(index.courses[i]!.code);
+    });
+    return hits;
+  }
+  let candidates: number[] | null = null;
+  for (let i = 0; i < compact.length - 1; i += 1) {
+    const bucket = index.grams.get(compact.slice(i, i + 2));
+    if (!bucket) return hits;
+    if (candidates === null) {
+      candidates = [...bucket];
+    } else {
+      const set = new Set(bucket);
+      candidates = candidates.filter((idx) => set.has(idx));
+    }
+    if (candidates.length === 0) return hits;
+  }
+  for (const i of candidates ?? []) {
+    if (index.haystacks[i]!.includes(compact)) hits.add(index.courses[i]!.code);
+  }
+  return hits;
 }
