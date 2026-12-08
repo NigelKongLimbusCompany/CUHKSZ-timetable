@@ -1,4 +1,5 @@
 import { overlaps } from "./conflicts";
+import { courseIndex } from "./lookup";
 import { isUsableMeeting } from "./time";
 import { PRESETS, presetAt } from "./palette";
 import {
@@ -27,7 +28,7 @@ export function switchTerm(
 ): { state: PlanState; dropped: string[] } {
   if (state.term === term) return { state, dropped: [] };
 
-  const byCode = new Map(courses.map((course) => [course.code, course]));
+  const byCode = courseIndex(courses);
   const target = { ...state, term };
   const dropped: string[] = [];
 
@@ -304,7 +305,7 @@ export function pickedSections(course: Course, selection: Selection, term?: Term
 /** Every time block the current plan puts on the calendar. */
 export function resolveBlocks(state: PlanState, courses: readonly Course[]): Block[] {
   const blocks: Block[] = [];
-  const byCode = new Map(courses.map((course) => [course.code, course]));
+  const byCode = courseIndex(courses);
   for (const selection of state.selections) {
     const course = byCode.get(selection.code);
     if (!course) continue;

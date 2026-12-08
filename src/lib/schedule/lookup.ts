@@ -94,3 +94,14 @@ export function searchCodes(index: SearchIndex, query: string): Set<string> | nu
   }
   return hits;
 }
+
+/** 课程代码 → 课程。按数组身份缓存，避免每次解析链接 / 重排都重建 1243 项 Map。 */
+const courseIndexCache = new WeakMap<readonly Course[], Map<string, Course>>();
+export function courseIndex(courses: readonly Course[]): Map<string, Course> {
+  let map = courseIndexCache.get(courses);
+  if (!map) {
+    map = new Map(courses.map((course) => [course.code, course]));
+    courseIndexCache.set(courses, map);
+  }
+  return map;
+}

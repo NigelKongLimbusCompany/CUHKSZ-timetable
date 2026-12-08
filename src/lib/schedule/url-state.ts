@@ -1,3 +1,4 @@
+import { courseIndex } from "./lookup";
 import { isHexColor, presetAt } from "./palette";
 import {
   CUSTOM_SECTION_ID,
@@ -122,6 +123,7 @@ function parseOverrides(value: string | undefined, selected: Course[]): Override
 }
 
 /** Rebuilds the timetable from a link; unknown courses, sections and broken values are dropped. */
+
 export function decodeState(search: PlanSearch, courses: readonly Course[]): PlanState {
   const raw = search.s ?? "";
   // 旧链接没有 t：班别 id 带学期前缀，按前缀推断，避免把春季课表当成秋季丢掉。
@@ -133,7 +135,7 @@ export function decodeState(search: PlanSearch, courses: readonly Course[]): Pla
         : "FALL";
   const state: PlanState = { term, selections: [], overrides: {} };
   const selected: Course[] = [];
-  const byCode = new Map(courses.map((course) => [course.code, course]));
+  const byCode = courseIndex(courses);
   const chunks = splitSelections(raw);
   for (const chunk of chunks) {
     const [code, sectionPart, bgPart, fgPart] = chunk.split("-");
